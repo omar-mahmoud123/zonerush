@@ -1,0 +1,66 @@
+@page
+@model ZoneRush.Pages.Partner.PerformanceModel
+@{
+    ViewData["Title"] = "Performance";
+    var f = Model.Feedback;
+    var revenue = Model.Sales.Sum(s => s.D("revenue_per_product"));
+    var units = Model.Sales.Sum(s => s.I("units_sold"));
+    var chart = ChartData.Json("bar", Model.Sales.Select(s => s.S("product_name")), new[] { new ChartData.Series("Revenue (EGP)", Model.Sales.Select(s => s.D("revenue_per_product")), "#0A1D3E") }, horizontal: true);
+    var total = f?.I("number_of_feedbacks") ?? 0;
+}
+<partial name="_PageHead" model="@(("My business", "How is my business doing?", "Which products bring your revenue in a period, and what customers think of you."))" />
+
+@if (Model.Biz == null)
+{
+    <div class="card"><partial name="_Empty" model="@(("chart", "No business yet", "Register your business to see its performance."))" /></div>
+}
+else
+{
+    <partial name="_RangeForm" model="@((Model.From!.Value, Model.To!.Value))" />
+    <div class="grid g4 mt">
+        <div class="card navy kpi"><div class="ico">@Icons.Get("coins")</div><span class="label">Revenue in period</span><span class="value" style="color:var(--yellow)">@Fmt.Money(revenue)</span><span class="hint">cancelled parts excluded</span></div>
+        <div class="card kpi"><div class="ico">@Icons.Get("package")</div><span class="label">Units sold</span><span class="value">@units</span><span class="hint">@Model.Sales.Count product(s) sold</span></div>
+        <div class="card kpi"><div class="ico">@Icons.Get("trophy")</div><span class="label">Best seller</span><span class="value" style="font-size:19px">@(Model.Sales.FirstOrDefault()?.S("product_name") ?? "—")</span><span class="hint">by revenue</span></div>
+        <div class="card kpi"><div class="ico">@Icons.Get("star")</div><span class="label">Average rating</span><span class="value">@Fmt.Rating(f?.DN("avg_rating"))</span><span class="hint">@total review(s), all time</span></div>
+    </div>
+
+    <div class="grid g-side mt">
+        <div class="card">
+            <h2 class="mb">Revenue per product</h2>
+            @if (!Model.Sales.Any()) { <partial name="_Empty" model="@(("chart", "No sales in these dates", "Try a longer period, e.g. This year."))" /> }
+            else
+            {
+                <div class="chart-box"><canvas data-chart="@chart"></canvas></div>
+                <div class="table-wrap mt">
+                    <table class="t">
+                        <thead><tr><th>Product</th><th class="num">Units</th><th class="num">Revenue</th><th class="num">Share</th></tr></thead>
+                        <tbody>
+                        @foreach (var s in Model.Sales)
+                        {
+                            var share = revenue == 0 ? 0 : s.D("revenue_per_product") / revenue * 100;
+                            <tr><td><b>@s.S("product_name")</b></td><td class="num">@s.I("units_sold")</td><td class="num strong">@Fmt.Money(s.D("revenue_per_product"))</td>
+                                <td class="num" style="width:160px"><div class="bar"><i style="width:@share.ToString("0")%"></i></div><span class="small">@share.ToString("0")%</span></td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+        <div class="card">
+            <h2 class="mb">What customers think</h2>
+            <div class="row"><span style="font-size:44px;font-weight:800">@Fmt.Rating(f?.DN("avg_rating"))</span><div>@Icons.Stars(f?.DN("avg_rating"))<div class="small muted">@total review(s)</div></div></div>
+            <div class="hist mt">
+                @foreach (var (label, col) in new[] { ("5 ★", "five_star"), ("4 ★", "four_star"), ("3 ★", "three_star"), ("2 ★", "two_star"), ("1 ★", "one_star") })
+                {
+                    var n = f?.I(col) ?? 0;
+                    <div class="hrow"><span>@label</span><div class="bar @(col is "two_star" or "one_star" ? "bad" : "")"><i style="width:@(total == 0 ? 0 : n * 100 / total)%"></i></div><span class="right">@n</span></div>
+                }
+            </div>
+            @if (total > 0)
+            {
+                var low = (f!.I("one_star") + f.I("two_star")) * 100 / total;
+                <p class="small muted mt">@(low > 25 ? $"{low}% of reviews are 1–2 stars. Look at what went wrong in those orders." : "Most customers are happy. Keep it up!")</p>
+            }
+        </div>
+    </div>
+}

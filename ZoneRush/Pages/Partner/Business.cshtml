@@ -1,0 +1,53 @@
+@page
+@model ZoneRush.Pages.Partner.BusinessModel
+@{
+    ViewData["Title"] = "Business profile";
+    var b = Model.Biz;
+}
+<partial name="_PageHead" model="@(("My business", b == null ? "Register your business" : b.S("status") == "Rejected" ? "Register your business again" : "Business profile", b == null ? "Tell customers who you are. An admin of your zone reviews every new business." : null))" />
+
+@if (b != null) { <div class="mb"><partial name="_BizStatus" model="b" /></div> }
+
+@if (!Model.CanRegister)
+{
+    <div class="alert info">@Icons.Get("info", "i")<div><b>Your business is already registered.</b>To change your hours, website or phones, use the form on your <a class="link" asp-page="/Partner/Index">Overview</a> page. You can register again only if your registration is rejected.</div></div>
+}
+
+<form method="post" class="card form mt">
+    <fieldset style="border:0;padding:0;margin:0;display:grid;gap:14px" disabled="@(!Model.CanRegister)">
+    <div class="field"><label>Type</label>
+        <div class="seg">
+            <label><input type="radio" asp-for="Input.Type" value="Restaurant" /><span>@Icons.Get("utensils") Restaurant</span></label>
+            <label><input type="radio" asp-for="Input.Type" value="Pharmacy" /><span>@Icons.Get("pill") Pharmacy</span></label>
+        </div></div>
+    <div class="cols">
+        <div class="field"><label>Business name <span class="req">*</span></label><input asp-for="Input.Name" required maxlength="100" /><span class="err">Write the business name.</span></div>
+        <div class="field"><label>Zone <span class="req">*</span></label>
+            <select asp-for="Input.ZoneId" required>
+                <option value="">Choose the zone you deliver in…</option>
+                @foreach (var z in Model.Zones) { <option value="@z.I("zone_id")">@z.S("zone_name")</option> }
+            </select><span class="err">Choose a zone.</span></div>
+    </div>
+    <div class="field"><label>Description</label><textarea asp-for="Input.Description" maxlength="255" placeholder="What makes you special?"></textarea></div>
+    <div class="cols3">
+        <div class="field"><label>Opens at <span class="req">*</span></label><input asp-for="Input.Opening" type="time" required /><span class="err">Required.</span></div>
+        <div class="field"><label>Closes at <span class="req">*</span></label><input asp-for="Input.Closing" type="time" required /><span class="err">Required.</span><span class="help">Same as opening = 24 hours.</span></div>
+        <div class="field"><label>Expected delivery (min) <span class="req">*</span></label><input asp-for="Input.ExpectedMinutes" type="number" min="1" max="600" required /><span class="err">A number of minutes above 0.</span></div>
+    </div>
+    <div class="cols">
+        <div class="field"><label>Phone</label><input asp-for="Input.Phone" inputmode="numeric" pattern="\d{11}" maxlength="11" data-digits placeholder="11 digits" /><span class="err">Exactly 11 digits.</span></div>
+        <div class="field"><label>Website</label><input asp-for="Input.Website" maxlength="255" placeholder="www.example.com" /></div>
+    </div>
+    <div class="cols" data-show-when="Input.Type=Restaurant">
+        <div class="field"><label>Cuisine type <span class="req">*</span></label><input asp-for="Input.Cuisine" required maxlength="50" placeholder="e.g. Egyptian, Italian" /><span class="err">Required for restaurants.</span></div>
+        <div class="field"><label>Food category <span class="req">*</span></label><input asp-for="Input.FoodCategory" required maxlength="50" placeholder="e.g. Street food, Pizza" /><span class="err">Required for restaurants.</span></div>
+    </div>
+    <div class="cols" data-show-when="Input.Type=Pharmacy">
+        <div class="field"><label>Pharmacy type <span class="req">*</span></label><input asp-for="Input.PharmacyType" required maxlength="50" placeholder="e.g. Community, 24-hour" /><span class="err">Required for pharmacies.</span></div>
+    </div>
+    @if (Model.CanRegister)
+    {
+        <button class="btn lg" type="submit">@Icons.Get("store") @(b == null ? "Register business" : "Send for review again")</button>
+    }
+    </fieldset>
+</form>

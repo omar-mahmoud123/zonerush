@@ -1,0 +1,15 @@
+@model Row
+@{
+    var st = Model.S("status");
+    var (cls, icon, title, text) = st switch
+    {
+        "Active" => ("ok", "check-circle", "Your business is live", "Customers in " + Model.S("zone_name") + " can find it and order from it."),
+        "Pending" => ("warn", "clock", "Waiting for approval", "An admin of " + Model.S("zone_name") + " will review your business soon. You can already add your products."),
+        "Suspended" => ("bad", "ban", "Your business is suspended", "Reason: " + Model.S("suspension_reason") + ". Your products are hidden until a Super Admin reinstates it."),
+        "Rejected" => ("bad", "x", "Your registration was rejected", "Update your details and register the business again for a new review."),
+        _ => ("info", "info", st, "")
+    };
+}
+<div class="alert @cls">@Icons.Get(icon, "i")<div><b>@title</b>@text
+    @if (st == "Rejected") { <div class="mt-s"><a class="btn sm" asp-page="/Partner/Business">Register again</a></div> }
+</div></div>

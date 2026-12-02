@@ -1,0 +1,64 @@
+@page
+@model ZoneRush.Pages.Rider.IndexModel
+@{
+    ViewData["Title"] = "My deliveries";
+    var p = Model.Profile!;
+    var online = p.B("is_available");
+    var first = p.S("rider_name").Split(' ')[0];
+}
+<div class="hello">
+    <div style="position:relative;z-index:1;flex:1;min-width:260px">
+        <p>@p.S("vehicle_type") · @p.S("plate_no") · @p.S("zone_name")</p>
+        <h1>@(Model.Deliveries.Any() ? $"{first}, you have {Model.Deliveries.Count} " : $"Hi {first}, ")<em>@(Model.Deliveries.Any() ? (Model.Deliveries.Count == 1 ? "delivery to do." : "deliveries to do.") : online ? "waiting for orders." : "you're offline.")</em></h1>
+        <form method="post" asp-page-handler="Availability" class="mt" data-autosubmit>
+            <label class="switch" style="color:#fff">
+                <input type="checkbox" name="isAvailable" value="true" checked="@online" />
+                <span>@(online ? "Online: you can get new orders" : "Offline: switch on to get orders")</span>
+            </label>
+            <input type="hidden" name="isAvailable" value="false" />
+        </form>
+    </div>
+    <div class="facts">
+        <div class="fact"><small>Today</small><b class="y">@(Model.Today?.I("completed_deliveries") ?? 0) delivered</b></div>
+        <div class="fact"><small>Earned today</small><b>@Fmt.Money(Model.Today?.D("total_earnings") ?? 0)</b><small>80% of delivery fees</small></div>
+    </div>
+</div>
+
+<div class="card-head mt"><div><h2>What do I do next?</h2><p class="muted">Deliveries you picked up come first.</p></div></div>
+@if (!Model.Deliveries.Any())
+{
+    <div class="card"><partial name="_Empty" model="@(("truck", "No active deliveries", online ? "Stay online. When a customer in " + p.S("zone_name") + " orders, the order is assigned to the least busy rider." : "Switch online to start getting orders."))" /></div>
+}
+<div class="grid g2">
+    @foreach (var d in Model.Deliveries)
+    {
+        var picked = d.S("status") == "Picked Up";
+        <div class="card stack" style="@(picked ? "border:2px solid var(--yellow)" : "")">
+            <div class="row between">
+                <div><b>Order #@d.I("order_id")</b> <span class="small muted">· part @d.I("suborder_id")</span></div>
+                <span class="pill @Fmt.StatusClass(d.S("status"))">@d.S("status")</span>
+            </div>
+            <partial name="_Stepper" model="@((d.S("status"), (DateTime?)null, d.T("assigned_at"), (DateTime?)null, (DateTime?)null))" />
+            <div class="grid g2">
+                <div class="card soft" style="padding:12px 14px;@(picked ? "opacity:.6" : "")"><div class="small muted">@Icons.Get("store") Pick up from</div><b>@d.S("business_name")</b></div>
+                <div class="card soft" style="padding:12px 14px;@(picked ? "" : "opacity:.6")"><div class="small muted">@Icons.Get("pin") Deliver to</div><b>@d.S("customer_name")</b><div class="small">@d.S("address_description") · @d.S("zone_name")</div></div>
+            </div>
+            <div class="small muted">Assigned @Fmt.DateTime(d.T("assigned_at"))</div>
+            @if (!picked)
+            {
+                <form method="post" asp-page-handler="PickedUp">
+                    <input type="hidden" name="deliveryId" value="@d.I("delivery_id")" />
+                    <button class="btn lg block" type="submit">@Icons.Get("package") I picked it up from @d.S("business_name")</button>
+                </form>
+            }
+            else
+            {
+                <form method="post" asp-page-handler="Delivered" data-confirm="Delivered to @d.S("customer_name")?" data-confirm-kind="ok" data-confirm-ok="Yes, delivered"
+                      data-confirm-text="Confirm that you handed the order to @d.S("customer_name") at @d.S("address_description").">
+                    <input type="hidden" name="deliveryId" value="@d.I("delivery_id")" />
+                    <button class="btn ok lg block" type="submit">@Icons.Get("check") Mark as delivered</button>
+                </form>
+            }
+        </div>
+    }
+</div>

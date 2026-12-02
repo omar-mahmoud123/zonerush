@@ -1,0 +1,59 @@
+@page
+@model ZoneRush.Pages.Rider.PerformanceModel
+@{
+    ViewData["Title"] = "My performance";
+    var e = Model.Earnings;
+    var r = Model.Ratings;
+    var delivered = Model.History.Where(h => h.S("status") == "Delivered" && h.Has("tracking_time")).ToList();
+    decimal? avgSpeed = delivered.Any() ? (decimal)delivered.Average(h => h.I("tracking_time")) : null;
+    int? fastest = delivered.Any() ? delivered.Min(h => h.I("tracking_time")) : null;
+    var total = r?.I("ratings_count") ?? 0;
+    var speedChart = ChartData.Json("bar", delivered.OrderBy(h => h.T("assigned_at")).Select(h => $"#{h.I("order_id")} {h.T("assigned_at"):d MMM}"),
+        new[] { new ChartData.Series("Minutes from pick-up to door", delivered.OrderBy(h => h.T("assigned_at")).Select(h => (decimal)h.I("tracking_time")), "#FDCC06") });
+}
+<partial name="_PageHead" model="@(("Work", "How am I doing?", "Your earnings and speed for the dates you choose, and how customers rate you overall."))" />
+<partial name="_RangeForm" model="@((Model.From!.Value, Model.To!.Value))" />
+
+<div class="grid g4 mt">
+    <div class="card navy kpi"><div class="ico">@Icons.Get("wallet")</div><span class="label">I earned</span><span class="value" style="color:var(--yellow)">@Fmt.Money(e?.D("total_earnings") ?? 0)</span><span class="hint">80% of @Fmt.Money(e?.D("total_delivery_fees") ?? 0) delivery fees</span></div>
+    <div class="card kpi"><div class="ico">@Icons.Get("check-circle")</div><span class="label">Completed deliveries</span><span class="value">@(e?.I("completed_deliveries") ?? 0)</span><span class="hint">in the period</span></div>
+    <div class="card kpi"><div class="ico">@Icons.Get("zap")</div><span class="label">Average speed</span><span class="value">@Fmt.Minutes(avgSpeed)</span><span class="hint">fastest: @(fastest.HasValue ? fastest + " min" : "—")</span></div>
+    <div class="card kpi"><div class="ico">@Icons.Get("star")</div><span class="label">My rating</span><span class="value">@Fmt.Rating(r?.DN("avg_rating"))</span><span class="hint">@total rating(s), all time</span></div>
+</div>
+
+<div class="grid g-side mt">
+    <div class="card">
+        <h2 class="mb">How fast was each delivery?</h2>
+        @if (!delivered.Any()) { <partial name="_Empty" model="@(("zap", "No completed deliveries in these dates", "Try a longer period, e.g. This year."))" /> }
+        else { <div class="chart-box"><canvas data-chart="@speedChart"></canvas></div> }
+    </div>
+    <div class="card">
+        <h2 class="mb">How customers rate me</h2>
+        <div class="row"><span style="font-size:44px;font-weight:800">@Fmt.Rating(r?.DN("avg_rating"))</span><div>@Icons.Stars(r?.DN("avg_rating"))<div class="small muted">@total rating(s)</div></div></div>
+        <div class="hist mt">
+            @foreach (var (label, col) in new[] { ("5 ★", "five_star"), ("4 ★", "four_star"), ("3 ★", "three_star"), ("2 ★", "two_star"), ("1 ★", "one_star") })
+            {
+                var n = r?.I(col) ?? 0;
+                <div class="hrow"><span>@label</span><div class="bar @(col is "two_star" or "one_star" ? "bad" : "")"><i style="width:@(total == 0 ? 0 : n * 100 / total)%"></i></div><span class="right">@n</span></div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="card flush mt">
+    <div class="card-head" style="padding:18px 20px 0"><h2>Delivery history</h2><span class="muted">@Model.History.Count finished in the period</span></div>
+    <div class="table-wrap">
+        <table class="t">
+            <thead><tr><th>Order</th><th>Business</th><th>Status</th><th>Assigned</th><th>Picked up</th><th>Delivered</th><th class="num">Time</th></tr></thead>
+            <tbody>
+            @if (!Model.History.Any()) { <tr><td colspan="7"><partial name="_Empty" model="@(("truck", "No finished deliveries in these dates", "Delivered and cancelled deliveries show here."))" /></td></tr> }
+            @foreach (var h in Model.History)
+            {
+                <tr><td><b>#@h.I("order_id")</b></td><td>@h.S("business_name")</td><td><span class="pill @Fmt.StatusClass(h.S("status"))">@h.S("status")</span></td>
+                    <td>@Fmt.DateTime(h.T("assigned_at"))</td><td>@Fmt.Clock(h.T("picked_up_at"))</td><td>@Fmt.Clock(h.T("delivered_at"))</td>
+                    <td class="num">@(h.Has("tracking_time") ? h.I("tracking_time") + " min" : "—")</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

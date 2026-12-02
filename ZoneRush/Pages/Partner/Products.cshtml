@@ -1,0 +1,91 @@
+@page
+@model ZoneRush.Pages.Partner.ProductsModel
+@{
+    ViewData["Title"] = "Products";
+    var suspended = Model.Biz?.S("status") == "Suspended";
+}
+<div class="page-head">
+    <div><div class="eyebrow">My business</div><h1>Products</h1><p class="sub">Add and edit products, hide them when they run out, and run discounts of up to 50%.</p></div>
+    @if (Model.Biz != null) { <button class="btn" type="button" data-open="#product" data-fill-product-id="" data-fill-name="" data-fill-description="" data-fill-category="" data-fill-price="" data-fill-is-available="1" data-fill-title="Add a product">@Icons.Get("plus") Add product</button> }
+</div>
+
+@if (Model.Biz == null)
+{
+    <div class="card"><partial name="_Empty" model="@(("store", "Register your business first", "Products belong to your business. Register it, then add products here."))" /><div class="center"><a class="btn" asp-page="/Partner/Business">Register business</a></div></div>
+}
+else
+{
+    @if (suspended) { <div class="mb"><partial name="_BizStatus" model="Model.Biz" /></div> }
+    <div class="row mb"><div class="seg">
+        <a class="@(Model.Show == "all" ? "on" : "")" asp-page="/Partner/Products">All</a>
+        <a class="@(Model.Show == "on" ? "on" : "")" asp-page="/Partner/Products" asp-route-show="on">Available</a>
+        <a class="@(Model.Show == "off" ? "on" : "")" asp-page="/Partner/Products" asp-route-show="off">Hidden</a>
+    </div></div>
+    <div class="card flush">
+        <div class="table-wrap">
+            <table class="t">
+                <thead><tr><th>Product</th><th>Category</th><th class="num">Price</th><th class="num">Discount</th><th class="num">Customer pays</th><th>Available</th><th class="num">Actions</th></tr></thead>
+                <tbody>
+                @if (!Model.Products.Any()) { <tr><td colspan="7"><partial name="_Empty" model="@(("package", "No products here", "Add your first product with the button above."))" /></td></tr> }
+                @foreach (var p in Model.Products)
+                {
+                    var id = p.I("product_id");
+                    var on = p.B("is_available");
+                    <tr style="@(on ? "" : "opacity:.65")">
+                        <td><b>@p.S("product_name")</b><div class="small muted">@p.S("description")</div></td>
+                        <td><span class="tag">@p.S("category")</span></td>
+                        <td class="num">@Fmt.Money(p.D("price"))</td>
+                        <td class="num">@(p.D("discount_amount") > 0 ? "− " + Fmt.Money(p.D("discount_amount")) : "—")</td>
+                        <td class="num strong">@Fmt.Money(p.D("final_price"))</td>
+                        <td>
+                            <form method="post" asp-page-handler="Toggle" class="inline" data-autosubmit>
+                                <input type="hidden" name="productId" value="@id" />
+                                <label class="switch" title="@(on ? "Hide from customers" : "Make available")"><input type="checkbox" name="isAvailable" value="true" checked="@on" /></label>
+                                <input type="hidden" name="isAvailable" value="false" />
+                            </form>
+                        </td>
+                        <td><div class="actions">
+                            <button class="btn ghost sm" type="button" data-open="#discount" data-fill-product-id="@id" data-fill-product-name="@p.S("product_name")" data-fill-discount="@p.D("discount_amount").ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" data-fill-max="Up to @Fmt.Money(p.D("price") / 2) (50% of @Fmt.Money(p.D("price")))">@Icons.Get("percent") Discount</button>
+                            <button class="btn ghost sm" type="button" data-open="#product" data-fill-title="Edit product" data-fill-product-id="@id" data-fill-name="@p.S("product_name")" data-fill-description="@p.S("description")" data-fill-category="@p.S("category")" data-fill-price="@p.D("price").ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" data-fill-is-available="@(on ? "1" : "0")">@Icons.Get("edit") Edit</button>
+                        </div></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<dialog class="modal wide" id="product">
+    <form method="post" asp-page-handler="Save">
+        <div class="modal-body form">
+            <div class="mi yellow">@Icons.Get("package")</div>
+            <h2 data-field="title">Product</h2>
+            <input type="hidden" name="productId" data-field="productId" />
+            <div class="cols">
+                <div class="field"><label>Name <span class="req">*</span></label><input name="name" data-field="name" required maxlength="100" /><span class="err">Write the product name.</span></div>
+                <div class="field"><label>Category <span class="req">*</span></label><input name="category" data-field="category" required maxlength="50" list="cats" placeholder="e.g. Pizza, Painkillers" /><span class="err">Write a category.</span></div>
+            </div>
+            <datalist id="cats">@foreach (var c in Model.Products.Select(p => p.S("category")).Distinct()) { <option value="@c"></option> }</datalist>
+            <div class="field"><label>Description</label><textarea name="description" data-field="description" maxlength="255"></textarea></div>
+            <div class="cols">
+                <div class="field"><label>Price (EGP) <span class="req">*</span></label><input name="price" data-field="price" type="number" required min="0.01" step="0.01" /><span class="err">Enter a price above 0.</span></div>
+                <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" name="isAvailable" value="true" data-field="isAvailable" /> Available to customers</label><input type="hidden" name="isAvailable" value="false" /></div>
+            </div>
+        </div>
+        <div class="modal-foot"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn" type="submit">Save product</button></div>
+    </form>
+</dialog>
+
+<dialog class="modal" id="discount">
+    <form method="post" asp-page-handler="Discount">
+        <div class="modal-body form">
+            <div class="mi yellow">@Icons.Get("percent")</div>
+            <h2>Discount on <span data-field="productName"></span></h2>
+            <p data-field="max"></p>
+            <input type="hidden" name="productId" data-field="productId" />
+            <div class="field"><label>Discount amount (EGP)</label><input name="discount" data-field="discount" type="number" required min="0" step="0.01" /><span class="help">Enter 0 to remove the discount.</span><span class="err">Enter 0 or more.</span></div>
+        </div>
+        <div class="modal-foot"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn" type="submit">Save discount</button></div>
+    </form>
+</dialog>

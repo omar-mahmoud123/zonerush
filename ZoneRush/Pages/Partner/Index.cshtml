@@ -1,0 +1,67 @@
+@page
+@model ZoneRush.Pages.Partner.IndexModel
+@{
+    ViewData["Title"] = "My business";
+    var b = Model.Biz;
+    var f = Model.Feedback;
+}
+@if (b == null)
+{
+    <div class="hello">
+        <div style="position:relative;z-index:1">
+            <p>Welcome to ZoneRush for partners</p>
+            <h1>Let's put your business <em>on the map.</em></h1>
+            <p class="mt-s">Register your restaurant or pharmacy. An admin of your zone reviews it, then customers can order.</p>
+            <a class="btn lg mt" asp-page="/Partner/Business">@Icons.Get("store") Register my business</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="hello">
+        <div class="avatar lg" style="position:relative;z-index:1">@Icons.Get(b.S("business_type") == "Pharmacy" ? "pill" : "utensils")</div>
+        <div style="position:relative;z-index:1;flex:1;min-width:240px">
+            <p>@b.S("business_type") · @b.S("zone_name")</p>
+            <h1>@b.S("business_name")</h1>
+            <p>@b.S("description")</p>
+        </div>
+        <div class="facts">
+            <div class="fact"><small>Status</small><b class="y">@b.S("status")</b></div>
+            <div class="fact"><small>Products</small><b>@Model.AvailableCount / @Model.ProductCount</b><small>available</small></div>
+            <div class="fact"><small>Rating</small><b>@Fmt.Rating(f?.DN("avg_rating")) ★</b><small>@(f?.I("number_of_feedbacks") ?? 0) review(s)</small></div>
+        </div>
+    </div>
+
+    <div class="mt"><partial name="_BizStatus" model="b" /></div>
+
+    <div class="grid g-side mt">
+        <div class="card">
+            <div class="card-head"><h2>Business details</h2><a class="link" asp-page="/Partner/Business">Full profile</a></div>
+            <div class="grid g2">
+                <div><div class="label">Hours</div><p>@Fmt.HoursRange(b.Time("opening_hour"), b.Time("closing_hour"))</p></div>
+                <div><div class="label">Expected delivery time</div><p>@b.I("expected_delivery_time") minutes</p></div>
+                <div><div class="label">Website</div><p>@(string.IsNullOrEmpty(b.S("link_website")) ? "—" : b.S("link_website"))</p></div>
+                <div><div class="label">@(b.S("business_type") == "Pharmacy" ? "Pharmacy type" : "Cuisine · category")</div>
+                    <p>@(b.S("business_type") == "Pharmacy" ? b.S("pharmacy_type") : $"{b.S("cuisine_type")} · {b.S("food_category")}")</p></div>
+                <div class="span2"><div class="label">Phones</div>
+                    <div class="row mt-s">@foreach (var p in Model.Phones) { <span class="tag">@Icons.Get("phone") @p</span> } @if (!Model.Phones.Any()) { <span class="muted">No phone yet</span> }</div></div>
+            </div>
+            <div class="row mt">
+                <a class="btn ghost" asp-page="/Partner/Products">@Icons.Get("package") Manage products</a>
+                <a class="btn ghost" asp-page="/Partner/Performance">@Icons.Get("chart") See performance</a>
+            </div>
+        </div>
+
+        <form method="post" asp-page-handler="Info" class="card form" style="align-self:start">
+            <h2>Update hours, website or add a phone</h2>
+            <p class="small muted">Leave a field empty to keep it as it is. Same opening and closing hour means open 24 hours.</p>
+            <div class="cols">
+                <div class="field"><label>Opens at</label><input name="opening" type="time" value="@b.Time("opening_hour")?.ToString(@"hh\:mm")" /></div>
+                <div class="field"><label>Closes at</label><input name="closing" type="time" value="@b.Time("closing_hour")?.ToString(@"hh\:mm")" /></div>
+            </div>
+            <div class="field"><label>Website</label><input name="website" maxlength="255" placeholder="@(string.IsNullOrEmpty(b.S("link_website")) ? "www.example.com" : b.S("link_website"))" /></div>
+            <div class="field"><label>Add a phone number</label><input name="phone" inputmode="numeric" pattern="\d{11}" maxlength="11" data-digits placeholder="11 digits" /><span class="err">The phone number must be exactly 11 digits.</span></div>
+            <button class="btn" type="submit">Save changes</button>
+        </form>
+    </div>
+}
