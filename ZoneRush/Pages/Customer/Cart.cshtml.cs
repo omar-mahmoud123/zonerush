@@ -37,7 +37,6 @@ public class CartModel : CustomerPage
         CartId = await ActiveCartId();
         Cards = await Db.Query("SELECT * FROM dbo.h_MyCards(@id) ORDER BY expiration_date DESC", new { id = Uid });
         Vouchers = await Db.Query("SELECT * FROM dbo.h_MyVouchers(@id) ORDER BY expiry_date", new { id = Uid });
-        if (VoucherId != null && Voucher == null) VoucherId = null;
         if (Method == "Card" && CardId == null && Cards.Count > 0) CardId = Cards[0].I("card_id");
         if (CartId == null) return;
 
@@ -45,7 +44,7 @@ public class CartModel : CustomerPage
         Breakdown = await Db.Query("SELECT * FROM dbo.t58_CartBreakdown(@c) ORDER BY business_id", new { c = CartId });
         Subtotal = Breakdown.Sum(r => r.D("items_subtotal"));
         Fees = Breakdown.Sum(r => r.D("delivery_fee"));
-        if (VoucherId != null && Breakdown.Count > 0)
+        if (Voucher != null && Breakdown.Count > 0)
             Discount = Convert.ToDecimal(await Db.Scalar("SELECT dbo.Calculate_Voucher_Discount(@v, @s)", new { v = VoucherId, s = Subtotal }) ?? 0m);
         if (Discount < 0) Discount = 0;
     }

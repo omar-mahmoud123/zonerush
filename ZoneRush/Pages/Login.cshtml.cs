@@ -31,7 +31,7 @@ public class LoginModel : AppPage
             {
                 Role = needed;
                 Notice = User.Identity?.IsAuthenticated == true
-                    ? $"That page is only for {Roles.Title(needed)}s, and you are signed in as a {Roles.Title(UserRole)}. Log in with a {Roles.Title(needed).ToLower()} account to open it."
+                    ? $"That page is only for {Roles.Title(needed)}s, and you are signed in as {Article(UserRole)} {Roles.Title(UserRole)}. Log in with {Article(needed)} {Roles.Title(needed).ToLower()} account to open it."
                     : $"Please log in as a {Roles.Title(needed).ToLower()} to open that page.";
             }
         }
@@ -92,4 +92,6 @@ public class LoginModel : AppPage
             return LocalRedirect(ReturnUrl);
         return RedirectToPage(home + "/Index");
     }
+
+    private static string Article(string role) => role == Roles.Admin ? "an" : "a";
 }
