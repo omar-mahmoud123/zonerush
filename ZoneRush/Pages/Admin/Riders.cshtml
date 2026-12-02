@@ -1,0 +1,65 @@
+@page
+@model ZoneRush.Pages.Admin.RidersModel
+@{
+    ViewData["Title"] = "Riders";
+    var t = Model.Top;
+    var chart = ChartData.Json("bar", Model.All.Select(r => r.S("rider_name")), new[] {
+        new ChartData.Series("Completed deliveries (all time)", Model.All.Select(r => (decimal)r.I("completed_deliveries")), "#0A1D3E") }, horizontal: true);
+    var avgDeliveries = Model.All.Count == 0 ? 0 : Model.All.Average(r => r.I("completed_deliveries"));
+}
+<partial name="_PageHead" model="@(("Zones & insights", "Who are the best riders, and who is falling behind?", "The podium counts deliveries completed in the dates you choose. The table covers all time."))" />
+<partial name="_RangeForm" model="@((Model.From!.Value, Model.To!.Value))" />
+
+<div class="grid g-side mt">
+    <div class="card">
+        <div class="card-head"><h2>Top riders · @Fmt.Date(Model.From.Value.ToDateTime(TimeOnly.MinValue)) – @Fmt.Date(Model.To.Value.ToDateTime(TimeOnly.MinValue))</h2></div>
+        @if (!t.Any())
+        {
+            <partial name="_Empty" model="@(("trophy", "No completed deliveries in these dates", "Try a longer period, e.g. This year."))" />
+        }
+        else
+        {
+            <div class="podium">
+                @foreach (var (r, cls) in new[] { (t.ElementAtOrDefault(1), "p2"), (t.ElementAtOrDefault(0), "p1"), (t.ElementAtOrDefault(2), "p3") })
+                {
+                    if (r == null) { <div></div> continue; }
+                    <div class="p @cls">
+                        <span class="rank">#@r.I("rider_rank")</span>
+                        <div class="avatar">@Fmt.Initials(r.S("rider_name"))</div>
+                        <b>@r.S("rider_name")</b>
+                        <span class="small">@r.I("completed_delivery_count") deliveries</span>
+                    </div>
+                }
+            </div>
+            @if (t.Count > 3)
+            {
+                <div class="stack-s mt">
+                    @foreach (var r in t.Skip(3)) { <div class="row between card soft" style="padding:10px 14px"><span><b>#@r.I("rider_rank")</b> @r.S("rider_name")</span><span>@r.I("completed_delivery_count") deliveries</span></div> }
+                </div>
+            }
+        }
+    </div>
+    <div class="card"><h3 class="mb">Deliveries per rider (all time)</h3><div class="chart-box"><canvas data-chart="@chart"></canvas></div></div>
+</div>
+
+<div class="card flush mt">
+    <div class="card-head" style="padding:18px 20px 0"><div><h2>All riders</h2><p>Flagged as falling behind: an average rating under 3.5, or fewer than half the average deliveries (@avgDeliveries.ToString("0.#")).</p></div></div>
+    <div class="table-wrap">
+        <table class="t">
+            <thead><tr><th>Rider</th><th>Zone</th><th class="num">Completed deliveries</th><th>Rating</th><th>Status</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model.All)
+            {
+                var behind = Model.Behind.Contains(r.I("rider_id"));
+                <tr>
+                    <td><div class="row"><div class="avatar">@Fmt.Initials(r.S("rider_name"))</div><b>@r.S("rider_name")</b></div></td>
+                    <td>@r.S("zone_name")</td>
+                    <td class="num">@r.I("completed_deliveries")</td>
+                    <td>@Icons.Stars(r.DN("avg_rating")) <span class="small muted">@(r.Has("avg_rating") ? Fmt.Rating(r.DN("avg_rating")) : "")</span></td>
+                    <td>@if (behind) { <span class="pill bad">Falling behind</span> } else { <span class="pill ok">On track</span> }</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

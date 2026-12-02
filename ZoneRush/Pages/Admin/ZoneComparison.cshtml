@@ -1,0 +1,59 @@
+@page
+@model ZoneRush.Pages.Admin.ZoneComparisonModel
+@{
+    ViewData["Title"] = "Zone comparison";
+    var labels = Model.Zones.Select(z => z.Name);
+    var ordersChart = ChartData.Json("bar", labels, new[] {
+        new ChartData.Series("Orders", Model.Zones.Select(z => (decimal)z.Orders), "#0A1D3E"),
+        new ChartData.Series("Active businesses", Model.Zones.Select(z => (decimal)z.Businesses), "#FDCC06") });
+    var moneyChart = ChartData.Json("bar", labels, new[] { new ChartData.Series("Platform commission (EGP)", Model.Zones.Select(z => z.Commission), "#FDCC06") });
+    var speedChart = ChartData.Json("bar", labels, new[] { new ChartData.Series("Avg delivery (min)", Model.Zones.Select(z => z.AvgMinutes ?? 0), "#4C6AA8") }, horizontal: true);
+}
+<partial name="_PageHead" model="@(("Zones & insights", "Which zone is strongest, and which needs help?", "Businesses, orders, delivery speed and commission per zone. Orders and commission use the dates you choose; delivery speed covers all completed deliveries."))" />
+<partial name="_RangeForm" model="@((Model.From!.Value, Model.To!.Value))" />
+
+<div class="grid g2 mt">
+    @if (Model.Strongest != null)
+    {
+        <div class="card navy row">
+            <div class="avatar lg">@Icons.Get("trophy")</div>
+            <div><span class="pill yellow plain">Strongest zone</span><h2 class="mt-s" style="color:#fff">@Model.Strongest.Name</h2>
+                <p style="color:#B9C6DE">@Model.Strongest.Orders orders · @Fmt.Money(Model.Strongest.Commission) commission · @Model.Strongest.Businesses active businesses</p></div>
+        </div>
+    }
+    @if (Model.NeedsHelp != null)
+    {
+        <div class="card row" style="border:2px solid #F4C0BB">
+            <div class="avatar lg" style="background:var(--bad-soft);color:var(--bad)">@Icons.Get("flag")</div>
+            <div><span class="pill bad">Needs help</span><h2 class="mt-s">@Model.NeedsHelp.Name</h2>
+                <p class="muted">@Model.NeedsHelp.Orders orders · @Model.NeedsHelp.Businesses active businesses · @(Model.NeedsHelp.AvgMinutes.HasValue ? $"delivers in {Model.NeedsHelp.AvgMinutes:0} min" : "no completed deliveries yet")</p></div>
+        </div>
+    }
+</div>
+
+<div class="grid g3 mt">
+    <div class="card"><h3 class="mb">Orders & businesses</h3><div class="chart-box sm"><canvas data-chart="@ordersChart"></canvas></div></div>
+    <div class="card"><h3 class="mb">Platform commission</h3><div class="chart-box sm"><canvas data-chart="@moneyChart"></canvas></div></div>
+    <div class="card"><h3 class="mb">Delivery speed (lower is better)</h3><div class="chart-box sm"><canvas data-chart="@speedChart"></canvas></div></div>
+</div>
+
+<div class="card flush mt">
+    <div class="table-wrap">
+        <table class="t">
+            <thead><tr><th>Zone</th><th class="num">Active businesses</th><th class="num">Orders</th><th class="num">Avg order</th><th class="num">Commission (10%)</th><th class="num">Deliveries</th><th class="num">Avg delivery</th></tr></thead>
+            <tbody>
+            @foreach (var z in Model.Zones)
+            {
+                <tr class="@(z.Name == Model.MyZone ? "mine" : "")">
+                    <td><b>@z.Name</b>
+                        @if (z == Model.Strongest) { <span class="pill yellow plain">Strongest</span> }
+                        @if (z == Model.NeedsHelp) { <span class="pill bad">Needs help</span> }</td>
+                    <td class="num">@z.Businesses</td><td class="num">@z.Orders</td><td class="num">@Fmt.Money(z.AvgOrder)</td>
+                    <td class="num strong">@Fmt.Money(z.Commission)</td><td class="num">@z.Deliveries</td><td class="num">@Fmt.Minutes(z.AvgMinutes)</td>
+                </tr>
+            }
+            </tbody>
+            <tfoot><tr><td>All zones</td><td class="num">@Model.Zones.Sum(z => z.Businesses)</td><td class="num">@Model.Zones.Sum(z => z.Orders)</td><td></td><td class="num">@Fmt.Money(Model.Zones.Sum(z => z.Commission))</td><td class="num">@Model.Zones.Sum(z => z.Deliveries)</td><td></td></tr></tfoot>
+        </table>
+    </div>
+</div>

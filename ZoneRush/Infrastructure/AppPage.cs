@@ -28,8 +28,18 @@ public abstract class AppPage : PageModel
         return false;
     }
 
-    /// <summary>Redirect back to the same page (keeps the query string), Post-Redirect-Get.</summary>
-    protected IActionResult Back() => Redirect(Request.Path + Request.QueryString);
+    /// <summary>
+    /// Post-Redirect-Get back to the page the form was on (keeps its filters), never to the
+    /// ?handler=... URL of the POST itself.
+    /// </summary>
+    protected IActionResult Back()
+    {
+        var referer = Request.Headers.Referer.ToString();
+        if (Uri.TryCreate(referer, UriKind.Absolute, out var u) && u.Host == Request.Host.Host
+            && !u.Query.Contains("handler=", StringComparison.OrdinalIgnoreCase))
+            return LocalRedirect(u.PathAndQuery + u.Fragment);
+        return Redirect(Request.Path);
+    }
 
     protected static string Json(object o) => JsonSerializer.Serialize(o);
 }

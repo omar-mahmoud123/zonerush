@@ -1,0 +1,73 @@
+@page
+@model ZoneRush.Pages.Admin.AdminsModel
+@{ ViewData["Title"] = "Admins"; var zoneAdmins = Model.Admins.Where(a => a.S("role") == "Zone Admin").ToList(); }
+<partial name="_PageHead" model="@(("Super Admin", "Admins", "Create admins and choose the zone each Zone Admin manages."))" />
+
+<div class="grid g-side">
+    <div class="stack">
+        <div class="card flush">
+            <div class="card-head" style="padding:18px 20px 0"><h2>All admins</h2><span class="muted">@Model.Admins.Count</span></div>
+            <div class="table-wrap">
+                <table class="t">
+                    <thead><tr><th>Admin</th><th>Username</th><th>Role</th><th>Zone</th></tr></thead>
+                    <tbody>
+                    @foreach (var a in Model.Admins)
+                    {
+                        <tr class="@(a.I("admin_id") == Model.Uid ? "mine" : "")">
+                            <td><div class="row"><div class="avatar">@Fmt.Initials(a.S("admin_name"))</div><b>@a.S("admin_name")</b></div></td>
+                            <td>@a.S("username")</td>
+                            <td><span class="pill @(a.S("role") == "Super Admin" ? "yellow" : "info") plain">@a.S("role")</span></td>
+                            <td>@(a.Has("zone_name") ? a.S("zone_name") : "All zones")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <form method="post" asp-page-handler="Assign" class="card form">
+            <h2>Assign or move a Zone Admin</h2>
+            <div class="cols">
+                <div class="field"><label>Zone Admin <span class="req">*</span></label>
+                    <select name="adminId" required>
+                        <option value="">Choose…</option>
+                        @foreach (var a in zoneAdmins) { <option value="@a.I("admin_id")">@a.S("admin_name") (now @a.S("zone_name"))</option> }
+                    </select><span class="err">Choose a Zone Admin.</span></div>
+                <div class="field"><label>New zone <span class="req">*</span></label>
+                    <select name="zoneId" required>
+                        <option value="">Choose…</option>
+                        @foreach (var z in Model.Zones) { <option value="@z.I("zone_id")">@z.S("zone_name")</option> }
+                    </select><span class="err">Choose a zone.</span></div>
+            </div>
+            <button class="btn dark" type="submit">@Icons.Get("map") Assign zone</button>
+        </form>
+    </div>
+
+    <form method="post" asp-page-handler="Create" class="card form" style="align-self:start">
+        <h2>Create an admin</h2>
+        <div class="cols">
+            <div class="field"><label>First name <span class="req">*</span></label><input name="firstName" required maxlength="30" /><span class="err">Required.</span></div>
+            <div class="field"><label>Last name <span class="req">*</span></label><input name="lastName" required maxlength="30" /><span class="err">Required.</span></div>
+        </div>
+        <div class="field"><label>Middle name</label><input name="middleName" maxlength="30" /></div>
+        <div class="cols">
+            <div class="field"><label>Username <span class="req">*</span></label><input name="username" required maxlength="30" autocomplete="off" /><span class="err">Required.</span></div>
+            <div class="field"><label>Email <span class="req">*</span></label><input name="email" type="email" required maxlength="100" /><span class="err">Enter a valid email.</span></div>
+            <div class="field"><label>Password <span class="req">*</span></label><div class="pw"><input id="apw" name="password" type="password" required minlength="6" maxlength="30" autocomplete="new-password" /><button type="button" aria-label="Show password">@Icons.Get("eye")</button></div></div>
+            <div class="field"><label>Repeat password <span class="req">*</span></label><div class="pw"><input name="password2" type="password" required data-match="#apw" maxlength="30" autocomplete="new-password" /><button type="button" aria-label="Show password">@Icons.Get("eye")</button></div></div>
+            <div class="field"><label>Phone</label><input name="phone" inputmode="numeric" pattern="\d{11}" maxlength="11" data-digits placeholder="11 digits" /><span class="err">11 digits.</span></div>
+            <div class="field"><label>Date of birth</label><input name="dob" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+        </div>
+        <div class="field"><label>Role</label>
+            <div class="seg">
+                <label><input type="radio" name="role" value="Zone Admin" checked /><span>Zone Admin</span></label>
+                <label><input type="radio" name="role" value="Super Admin" /><span>Super Admin</span></label>
+            </div></div>
+        <div class="field" data-show-when="role=Zone Admin"><label>Zone <span class="req">*</span></label>
+            <select name="zoneId" required>
+                <option value="">Choose the zone they manage…</option>
+                @foreach (var z in Model.Zones) { <option value="@z.I("zone_id")">@z.S("zone_name")</option> }
+            </select><span class="err">A Zone Admin needs a zone.</span></div>
+        <button class="btn" type="submit">@Icons.Get("shield") Create admin</button>
+    </form>
+</div>

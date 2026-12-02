@@ -1,0 +1,65 @@
+@page
+@model ZoneRush.Pages.Admin.RevenueModel
+@{
+    ViewData["Title"] = "Revenue of a day";
+    var gross = Model.Rows.Sum(r => r.D("gross_sales"));
+    var fees = Model.Rows.Sum(r => r.D("delivery_fees"));
+    var commission = Model.Rows.Sum(r => r.D("platform_commission"));
+    var parts = Model.Rows.Sum(r => r.I("number_of_suborders"));
+    var zones = Model.Rows.Select(r => r.S("zone_name")).Distinct().ToList();
+    var byZone = ChartData.Json("bar", zones, new[] {
+        new ChartData.Series("Restaurants", zones.Select(z => Model.Rows.Where(r => r.S("zone_name") == z && r.S("business_type") == "Restaurant").Sum(r => r.D("gross_sales"))), "#0A1D3E"),
+        new ChartData.Series("Pharmacies", zones.Select(z => Model.Rows.Where(r => r.S("zone_name") == z && r.S("business_type") == "Pharmacy").Sum(r => r.D("gross_sales"))), "#FDCC06") }, stacked: true);
+    var split = ChartData.Json("doughnut", new[] { "Businesses keep (90%)", "Platform commission (10%)", "Delivery fees" },
+        new[] { new ChartData.Series("EGP", new[] { gross - commission, commission, fees }) });
+    var best = Model.Rows.OrderByDescending(r => r.D("gross_sales")).FirstOrDefault();
+}
+<partial name="_PageHead" model="@(("Zones & insights", "Revenue of a day", "Where did the money of this day come from, and how much did the platform earn? Cancelled order parts are not counted."))" />
+
+<form method="get" class="card filters">
+    <div class="field"><label for="day">Day</label><input id="day" name="day" type="date" required value="@Fmt.Iso(Model.Day!.Value)" max="@Fmt.Iso(DateOnly.FromDateTime(DateTime.Today))" /><span class="err">Choose a day.</span></div>
+    <button class="btn dark" type="submit">@Icons.Get("calendar") Show</button>
+    <span class="spacer"></span>
+    @if (Model.Days.Any())
+    {
+        <div class="row"><span class="small muted">Days with orders:</span>
+            @foreach (var d in Model.Days.Take(6))
+            {
+                var dd = DateOnly.FromDateTime(d.T("order_day")!.Value);
+                <a class="btn sm @(dd == Model.Day ? "dark" : "ghost")" asp-page="/Admin/Revenue" asp-route-day="@Fmt.Iso(dd)">@d.T("order_day")?.ToString("d MMM") <span class="tag">@d.I("number_of_orders")</span></a>
+            }
+        </div>
+    }
+</form>
+
+@if (!Model.Rows.Any())
+{
+    <div class="card mt"><partial name="_Empty" model="@(("coins", $"No sales on {Model.Day:d MMM yyyy}", "Pick one of the days with orders above."))" /></div>
+}
+else
+{
+    <div class="grid g4 mt">
+        <div class="card navy kpi"><div class="ico">@Icons.Get("coins")</div><span class="label">Platform earned</span><span class="value" style="color:var(--yellow)">@Fmt.Money(commission)</span><span class="hint">10% commission on product sales</span></div>
+        <div class="card kpi"><div class="ico">@Icons.Get("receipt")</div><span class="label">Gross product sales</span><span class="value">@Fmt.Money(gross)</span><span class="hint">@parts order part(s)</span></div>
+        <div class="card kpi"><div class="ico">@Icons.Get("bike")</div><span class="label">Delivery fees</span><span class="value">@Fmt.Money(fees)</span><span class="hint">one fee per business per order</span></div>
+        <div class="card kpi"><div class="ico">@Icons.Get("trophy")</div><span class="label">Biggest source</span><span class="value" style="font-size:20px">@best?.S("zone_name")</span><span class="hint">@best?.S("business_type")s · @Fmt.Money(best?.D("gross_sales"))</span></div>
+    </div>
+    <div class="grid g-side mt">
+        <div class="card"><h3 class="mb">Sales by zone and business type</h3><div class="chart-box"><canvas data-chart="@byZone"></canvas></div></div>
+        <div class="card"><h3 class="mb">Where each pound goes</h3><div class="chart-box"><canvas data-chart="@split"></canvas></div></div>
+    </div>
+    <div class="card flush mt">
+        <div class="table-wrap">
+            <table class="t">
+                <thead><tr><th>Zone</th><th>Business type</th><th class="num">Order parts</th><th class="num">Gross sales</th><th class="num">Delivery fees</th><th class="num">Platform commission</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    <tr><td><b>@r.S("zone_name")</b></td><td>@r.S("business_type")</td><td class="num">@r.I("number_of_suborders")</td><td class="num">@Fmt.Money(r.D("gross_sales"))</td><td class="num">@Fmt.Money(r.D("delivery_fees"))</td><td class="num strong">@Fmt.Money(r.D("platform_commission"))</td></tr>
+                }
+                </tbody>
+                <tfoot><tr><td colspan="2">Total</td><td class="num">@parts</td><td class="num">@Fmt.Money(gross)</td><td class="num">@Fmt.Money(fees)</td><td class="num">@Fmt.Money(commission)</td></tr></tfoot>
+            </table>
+        </div>
+    </div>
+}

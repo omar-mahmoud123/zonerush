@@ -1,0 +1,97 @@
+@page
+@model ZoneRush.Pages.Admin.IndexModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var h = Model.Health!;
+    var me = Model.Me!;
+    var first = me.S("admin_name").Split(' ')[0];
+    var issues = Model.Mismatches.Count + (h.I("low_ratings_today") > 0 ? 1 : 0) + (h.I("available_riders") == 0 ? 1 : 0);
+}
+<div class="hello">
+    <div style="position:relative;z-index:1;flex:1;min-width:260px">
+        <p>@DateTime.Now.ToString("dddd, d MMMM yyyy")</p>
+        <h1>Hello @first, <em>@(issues == 0 ? "all clear today." : $"{issues} thing{(issues == 1 ? "" : "s")} need{(issues == 1 ? "s" : "")} you.")</em></h1>
+        <p class="mt-s">Is the platform healthy today, and is anything wrong? Here is today's snapshot.</p>
+    </div>
+    <div class="facts">
+        <div class="fact"><small>Name</small><b>@me.S("admin_name")</b></div>
+        <div class="fact"><small>Role</small><b class="y">@me.S("role")</b></div>
+        @if (Model.MyZone != null) { <div class="fact"><small>My zone</small><b>@Model.MyZone</b></div> }
+    </div>
+</div>
+
+@if (Model.Mismatches.Any())
+{
+    <div class="alert bad mt" role="alert">
+        @Icons.Get("alert", "i")
+        <div style="flex:1">
+            <b>@Model.Mismatches.Count order(s) have totals that don't match. Check them before they reach customers or partners.</b>
+            The order total should equal its parts (products + delivery fees) minus the voucher discount, and the payment should equal the order total.
+            <div class="table-wrap mt-s" style="background:#fff;border-radius:12px">
+                <table class="t">
+                    <thead><tr><th>Order</th><th class="num">Expected total</th><th class="num">Order total</th><th class="num">Payment</th><th>Problem</th></tr></thead>
+                    <tbody>
+                    @foreach (var m in Model.Mismatches)
+                    {
+                        var problem = !m.Has("payment_amount") ? "No payment recorded"
+                            : m.D("order_total") != m.D("expected_total") ? $"Order total is off by {Fmt.Money(m.D("order_total") - m.D("expected_total"))}"
+                            : $"Payment differs by {Fmt.Money(m.D("payment_amount") - m.D("order_total"))}";
+                        <tr><td><b>#@m.I("order_id")</b></td><td class="num">@Fmt.Money(m.D("expected_total"))</td><td class="num">@Fmt.Money(m.D("order_total"))</td><td class="num">@Fmt.Money(m.DN("payment_amount"))</td><td>@problem</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert ok mt">@Icons.Get("check-circle", "i")<div><b>All order totals match.</b>Every order's total equals its parts minus discounts, and every payment equals its order.</div></div>
+}
+
+<div class="grid g5 mt">
+    <div class="card kpi"><div class="ico">@Icons.Get("store")</div><span class="label">Active businesses</span><span class="value">@h.I("active_businesses")</span><span class="hint">taking orders now</span></div>
+    <div class="card kpi @(h.I("available_riders") == 0 ? "alert" : "good")"><div class="ico">@Icons.Get("bike")</div><span class="label">Available riders</span><span class="value">@h.I("available_riders")</span><span class="hint">@(h.I("available_riders") == 0 ? "No rider can take orders!" : "online and active")</span></div>
+    <div class="card kpi"><div class="ico">@Icons.Get("receipt")</div><span class="label">Orders today</span><span class="value">@h.I("orders_today")</span><span class="hint">placed since midnight</span></div>
+    <div class="card kpi"><div class="ico">@Icons.Get("clock")</div><span class="label">Avg delivery today</span><span class="value">@(h.Has("avg_delivery_time_today") ? Fmt.Minutes(h.DN("avg_delivery_time_today")) : "—")</span><span class="hint">pick-up to door</span></div>
+    <div class="card kpi @(h.I("low_ratings_today") > 0 ? "alert" : "good")"><div class="ico">@Icons.Get("star")</div><span class="label">Low ratings today</span><span class="value">@h.I("low_ratings_today")</span><span class="hint">reviews of 1–2 stars</span></div>
+</div>
+
+<div class="grid g-side mt">
+    <div class="card flush">
+        <div class="card-head" style="padding:18px 20px 0"><div><h2>Zones at a glance</h2><p>Active businesses, delivery fee and real delivery speed (all time).</p></div><a class="link" asp-page="/Admin/ZoneComparison">Compare zones</a></div>
+        <div class="table-wrap">
+            <table class="t">
+                <thead><tr><th>Zone</th><th class="num">Fee</th><th class="num">Active businesses</th><th class="num">Deliveries</th><th class="num">Avg delivery</th></tr></thead>
+                <tbody>
+                @foreach (var z in Model.Zones)
+                {
+                    <tr class="@(z.S("zone_name") == Model.MyZone ? "mine" : "")"><td><b>@z.S("zone_name")</b>@if (z.S("zone_name") == Model.MyZone) {<span class="pill yellow plain" style="margin-left:6px">My zone</span>}</td><td class="num">@Fmt.Money(z.D("delivery_fee"))</td><td class="num">@z.I("business_count")</td><td class="num">@z.I("delivery_count")</td><td class="num">@Fmt.Minutes(z.DN("avg_tracking_time"))</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="stack">
+        <a class="card row between" asp-page="/Admin/Approvals" style="text-decoration:none">
+            <div class="row"><div class="avatar">@Icons.Get("check-circle")</div><div><b>Businesses awaiting approval</b><div class="small muted">@(Model.MyZone != null ? $"{Model.PendingMine} in {Model.MyZone} · {Model.Pending} in total" : $"{Model.Pending} waiting")</div></div></div>
+            <span class="pill @(Model.Pending > 0 ? "warn" : "ok")">@Model.Pending</span>
+        </a>
+        <a class="card row between" asp-page="/Admin/Businesses" asp-route-status="Suspended" style="text-decoration:none">
+            <div class="row"><div class="avatar">@Icons.Get("store")</div><div><b>Suspended businesses</b><div class="small muted">review their reasons</div></div></div>
+            <span class="pill @(Model.Suspended > 0 ? "bad" : "ok")">@Model.Suspended</span>
+        </a>
+        <a class="card row between" asp-page="/Admin/Blacklist" style="text-decoration:none">
+            <div class="row"><div class="avatar">@Icons.Get("ban")</div><div><b>Blacklisted customers</b><div class="small muted">lift the ones you set</div></div></div>
+            <span class="pill @(Model.Blacklisted > 0 ? "bad" : "ok")">@Model.Blacklisted</span>
+        </a>
+        <div class="card soft">
+            <h3 class="mb">Insights</h3>
+            <div class="row">
+                <a class="btn ghost sm" asp-page="/Admin/Revenue">@Icons.Get("coins") Revenue of a day</a>
+                <a class="btn ghost sm" asp-page="/Admin/Riders">@Icons.Get("trophy") Riders</a>
+                <a class="btn ghost sm" asp-page="/Admin/Market">@Icons.Get("sparkles") Market</a>
+            </div>
+        </div>
+    </div>
+</div>

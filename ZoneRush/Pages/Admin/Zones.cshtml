@@ -1,0 +1,41 @@
+@page
+@model ZoneRush.Pages.Admin.ZonesModel
+@{ ViewData["Title"] = "Zones"; }
+<partial name="_PageHead" model="@(("Zones & insights", "Zones", Model.IsSuper ? "Every zone and its delivery fee. Create zones and change fees here." : "Every zone and its delivery fee. Only a Super Admin can change them."))" />
+
+<div class="grid @(Model.IsSuper ? "g-side" : "")">
+    <div class="grid g2" style="align-self:start">
+        @foreach (var z in Model.Zones)
+        {
+            var mine = z.S("zone_name") == Model.MyZone;
+            <div class="card stack" style="@(mine ? "border:2px solid var(--yellow)" : "")">
+                <div class="row between">
+                    <div class="row"><div class="avatar">@Icons.Get("map")</div><h2>@z.S("zone_name")</h2></div>
+                    @if (mine) { <span class="pill yellow plain">My zone</span> }
+                </div>
+                <div class="grid g3 small">
+                    <div><div class="muted">Fee</div><b style="font-size:17px">@Fmt.Money(z.D("delivery_fee"))</b></div>
+                    <div><div class="muted">Active businesses</div><b style="font-size:17px">@z.I("business_count")</b></div>
+                    <div><div class="muted">Avg delivery</div><b style="font-size:17px">@Fmt.Minutes(z.DN("avg_tracking_time"))</b></div>
+                </div>
+                @if (Model.IsSuper)
+                {
+                    <form method="post" asp-page-handler="Fee" class="row">
+                        <input type="hidden" name="zoneId" value="@z.I("zone_id")" /><input type="hidden" name="zoneName" value="@z.S("zone_name")" />
+                        <input class="input spacer" name="fee" type="number" min="0" step="0.01" required value="@z.D("delivery_fee").ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" aria-label="New fee for @z.S("zone_name")" />
+                        <button class="btn ghost sm" type="submit">Update fee</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+    @if (Model.IsSuper)
+    {
+        <form method="post" asp-page-handler="Create" class="card form" style="align-self:start">
+            <h2>Create a zone</h2>
+            <div class="field"><label>Zone name <span class="req">*</span></label><input name="zoneName" required maxlength="50" placeholder="e.g. Nasr City" /><span class="err">Write the zone name.</span></div>
+            <div class="field"><label>Delivery fee (EGP) <span class="req">*</span></label><input name="fee" type="number" required min="0" step="0.01" placeholder="20.00" /><span class="err">Enter 0 or more.</span></div>
+            <button class="btn" type="submit">@Icons.Get("plus") Create zone</button>
+        </form>
+    }
+</div>

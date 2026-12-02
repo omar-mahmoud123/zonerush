@@ -1,0 +1,77 @@
+@page
+@model ZoneRush.Pages.Admin.BusinessesModel
+@{ ViewData["Title"] = "Businesses"; }
+<partial name="_PageHead" model="@(("Accounts & governance", "All businesses", "Filter by status and type. Suspend an Active business with a reason" + (Model.IsSuper ? "; reinstate a Suspended one." : ".")))" />
+
+<div class="card">
+    <form method="get" class="filters" data-autosubmit>
+        <div class="field"><label>Status</label>
+            <select name="status"><option value="">All statuses</option>
+                @foreach (var s in BusinessesModel.Statuses) { <option value="@s" selected="@(Model.Status == s)">@s (@Model.All.Count(b => b.S("status") == s))</option> }
+            </select></div>
+        <div class="field"><label>Type</label>
+            <select name="type"><option value="">All types</option>
+                @foreach (var t in BusinessesModel.Types) { <option value="@t" selected="@(Model.Type == t)">@t</option> }
+            </select></div>
+        <noscript><button class="btn" type="submit">Filter</button></noscript>
+        <span class="spacer"></span>
+        <span class="muted">@Model.Shown.Count of @Model.All.Count businesses</span>
+    </form>
+</div>
+
+<div class="card flush mt">
+    <div class="table-wrap">
+        <table class="t">
+            <thead><tr><th>Business</th><th>Type</th><th>Zone</th><th>Partner</th><th>Hours</th><th>Status</th><th class="num">Actions</th></tr></thead>
+            <tbody>
+            @if (!Model.Shown.Any()) { <tr><td colspan="7"><partial name="_Empty" model="@(("store", "No businesses match", "Try another status or type."))" /></td></tr> }
+            @foreach (var b in Model.Shown)
+            {
+                var id = b.I("business_id");
+                var st = b.S("status");
+                var mine = Model.MyZone == null || Model.MyZone == b.S("zone_name");
+                <tr>
+                    <td><b>@b.S("business_name")</b>
+                        @if (Model.Reasons.TryGetValue(id, out var why)) { <div class="small" style="color:var(--bad)">Reason: @why</div> }</td>
+                    <td>@b.S("business_type")</td>
+                    <td>@b.S("zone_name")</td>
+                    <td>@b.S("partner_name")</td>
+                    <td class="small">@Fmt.HoursRange(b.Time("opening_hour"), b.Time("closing_hour"))</td>
+                    <td><span class="pill @Fmt.StatusClass(st)">@st</span></td>
+                    <td><div class="actions">
+                        @if (st == "Active")
+                        {
+                            <button class="btn danger-ghost sm" type="button" data-open="#suspend" data-fill-business-id="@id" data-fill-business-name="@b.S("business_name")" title="@(mine ? "" : "Outside your zone")">@Icons.Get("ban") Suspend</button>
+                        }
+                        @if (st == "Suspended" && Model.IsSuper)
+                        {
+                            <form method="post" asp-page-handler="Reinstate" class="inline" data-confirm="Reinstate @b.S("business_name")?" data-confirm-kind="ok" data-confirm-ok="Reinstate"
+                                  data-confirm-text="@b.S("business_name") becomes Active again and its suspension reason is cleared. Its partner will need to turn its products back on.">
+                                <input type="hidden" name="businessId" value="@id" />
+                                <button class="btn ok sm" type="submit">@Icons.Get("refresh") Reinstate</button>
+                            </form>
+                        }
+                        @if (st == "Pending") { <a class="btn ghost sm" asp-page="/Admin/Approvals">Review</a> }
+                    </div></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<dialog class="modal" id="suspend">
+    <form method="post" asp-page-handler="Suspend" data-confirm="Suspend this business?" data-confirm-ok="Yes, suspend"
+          data-confirm-text="All of its products are hidden, and its order parts that haven't been picked up are cancelled and refunded to the customers. Only a Super Admin can reinstate it.">
+        <div class="modal-body form">
+            <div class="mi">@Icons.Get("ban")</div>
+            <h2>Suspend <span data-field="businessName"></span></h2>
+            <p>Tell the partner why. They will see this reason on their business page.</p>
+            <input type="hidden" name="businessId" data-field="businessId" />
+            <div class="field"><label>Reason <span class="req">*</span></label>
+                <textarea name="reason" required maxlength="255" placeholder="e.g. Repeated hygiene complaints from customers"></textarea>
+                <span class="err">Write the reason for the suspension.</span></div>
+        </div>
+        <div class="modal-foot"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn danger" type="submit">Suspend business</button></div>
+    </form>
+</dialog>

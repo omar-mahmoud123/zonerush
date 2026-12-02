@@ -1,0 +1,42 @@
+@page
+@model ZoneRush.Pages.Admin.ApprovalsModel
+@{ ViewData["Title"] = "Approvals"; }
+<partial name="_PageHead" model="@(("Accounts & governance", "Businesses awaiting approval", Model.MyZone != null ? $"You can approve or reject businesses in {Model.MyZone}. Others are shown for information." : "Approve a business to let it take orders, or reject it so the partner can register again."))" />
+
+@if (!Model.Pending.Any())
+{
+    <div class="card"><partial name="_Empty" model="@(("check-circle", "Nothing waiting", "Every registered business has been reviewed."))" /></div>
+}
+else
+{
+    <div class="grid g3">
+        @foreach (var p in Model.Pending)
+        {
+            var outside = Model.MyZone != null && p.S("zone_name") != Model.MyZone;
+            <div class="card stack" style="@(outside ? "opacity:.75" : "")">
+                <div class="row between">
+                    <div class="avatar lg">@Icons.Get(p.S("business_type") == "Pharmacy" ? "pill" : "utensils")</div>
+                    <span class="pill warn">Pending</span>
+                </div>
+                <div>
+                    <h2>@p.S("business_name")</h2>
+                    <div class="small muted">@p.S("business_type") · @p.S("zone_name")</div>
+                </div>
+                <div class="small">Partner: <b>@p.S("partner_name")</b></div>
+                @if (outside) { <span class="pill muted">Outside your zone</span> }
+                <div class="row">
+                    <form method="post" asp-page-handler="Approve" class="inline spacer">
+                        <input type="hidden" name="businessId" value="@p.I("business_id")" />
+                        <button class="btn ok block" type="submit">@Icons.Get("check") Approve</button>
+                    </form>
+                    <form method="post" asp-page-handler="Reject" class="inline spacer"
+                          data-confirm="Reject @p.S("business_name")?" data-confirm-ok="Reject business"
+                          data-confirm-text="@p.S("business_name") won't be able to take orders. @p.S("partner_name") will see it as Rejected and can register it again with new details.">
+                        <input type="hidden" name="businessId" value="@p.I("business_id")" />
+                        <button class="btn danger-ghost block" type="submit">@Icons.Get("x") Reject</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+}

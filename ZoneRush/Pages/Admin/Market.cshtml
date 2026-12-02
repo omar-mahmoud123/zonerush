@@ -1,0 +1,54 @@
+@page
+@model ZoneRush.Pages.Admin.MarketModel
+@{
+    ViewData["Title"] = "Market";
+    var chart = ChartData.Json("bar", Model.Top.Select(p => p.S("product_name")), new[] {
+        new ChartData.Series("Units sold", Model.Top.Select(p => (decimal)p.I("units_sold")), "#FDCC06") }, horizontal: true);
+}
+<partial name="_PageHead" model="@(("Zones & insights", "What sells, and who do customers love?", "The 10 best-selling products of all time, and how customers rate every business."))" />
+
+<div class="grid g-side">
+    <div class="card"><h2 class="mb">Top selling products</h2><div class="chart-box lg"><canvas data-chart="@chart"></canvas></div></div>
+    <div class="card flush">
+        <div class="table-wrap">
+            <table class="t">
+                <thead><tr><th>#</th><th>Product</th><th class="num">Units</th><th class="num">Revenue</th></tr></thead>
+                <tbody>
+                @{ var i = 0; }
+                @foreach (var p in Model.Top)
+                {
+                    i++;
+                    <tr><td><b>@i</b></td><td><b>@p.S("product_name")</b><div class="small muted">@p.S("business_name") · @p.S("business_type")</div></td><td class="num">@p.I("units_sold")</td><td class="num strong">@Fmt.Money(p.D("total_revenue"))</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="grid g2 mt">
+    <div class="card">
+        <div class="card-head"><h2>@Icons.Get("heart") Customers love</h2><span class="pill ok">4★ and up</span></div>
+        @if (!Model.Loved.Any()) { <p class="muted">No business averages 4 stars or more yet.</p> }
+        <div class="stack-s">
+            @foreach (var b in Model.Loved)
+            {
+                <div class="hist"><div class="hrow" style="grid-template-columns:1fr 120px 70px"><b>@b.S("business_name")</b><div class="bar ok"><i style="width:@((b.D("avg_rating") * 20).ToString("0"))%"></i></div><span class="right">@Fmt.Rating(b.DN("avg_rating")) ★ <span class="small muted">(@b.I("ratings_count"))</span></span></div></div>
+            }
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-head"><h2>@Icons.Get("alert") Customers avoid</h2><span class="pill bad">under 4★</span></div>
+        @if (!Model.Avoided.Any()) { <p class="muted">No business is rated below 4 stars. </p> }
+        <div class="stack-s">
+            @foreach (var b in Model.Avoided)
+            {
+                <div class="hist"><div class="hrow" style="grid-template-columns:1fr 120px 70px"><b>@b.S("business_name")</b><div class="bar bad"><i style="width:@((b.D("avg_rating") * 20).ToString("0"))%"></i></div><span class="right">@Fmt.Rating(b.DN("avg_rating")) ★ <span class="small muted">(@b.I("ratings_count"))</span></span></div></div>
+            }
+        </div>
+        @if (Model.Unrated.Any())
+        {
+            <p class="small muted mt">Not rated yet: @string.Join(", ", Model.Unrated.Select(u => u.S("business_name"))).</p>
+        }
+    </div>
+</div>

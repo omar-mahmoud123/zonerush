@@ -1,0 +1,56 @@
+@page
+@model ZoneRush.Pages.Admin.VouchersModel
+@{ ViewData["Title"] = "Vouchers"; }
+<partial name="_PageHead" model="@(("Accounts & governance", "Vouchers", "Reward a customer with a discount on their products, and see every voucher that can still be used."))" />
+
+<div class="grid g-side-r">
+    <form method="post" class="card form" style="align-self:start">
+        <h2>Issue a voucher</h2>
+        <div class="field"><label>Customer <span class="req">*</span></label>
+            <select name="customerId" required>
+                <option value="">Choose a customer…</option>
+                @foreach (var c in Model.Customers)
+                {
+                    var bl = c.S("account_status") == "Blacklisted";
+                    <option value="@c.I("customer_id")">@c.S("customer_name") (@c.S("username"))@(bl ? " · blacklisted" : "")@(c.Has("active_zone") ? " · " + c.S("active_zone") : "")</option>
+                }
+            </select><span class="err">Choose who gets the voucher.</span></div>
+        <div class="field"><label>Promo code <span class="req">*</span></label>
+            <input name="promoCode" required maxlength="30" placeholder="e.g. SUMMER10" style="text-transform:uppercase" /><span class="err">Write a promo code.</span></div>
+        <div class="field"><label>Type</label>
+            <div class="seg">
+                <label><input type="radio" name="kind" value="percent" checked /><span>@Icons.Get("percent") Percentage</span></label>
+                <label><input type="radio" name="kind" value="fixed" /><span>@Icons.Get("coins") Fixed amount</span></label>
+            </div></div>
+        <div class="cols">
+            <div class="field"><label>Amount <span class="req">*</span></label>
+                <input name="amount" type="number" required min="0.01" step="0.01" placeholder="10" /><span class="help">Percent: 1–100. Fixed: EGP.</span><span class="err">Enter an amount greater than 0.</span></div>
+            <div class="field"><label>Expires on <span class="req">*</span></label>
+                <input name="expiry" type="date" required min="@DateTime.Today.ToString("yyyy-MM-dd")" /><span class="err">Choose today or a later date.</span></div>
+        </div>
+        <button class="btn" type="submit">@Icons.Get("ticket") Issue voucher</button>
+    </form>
+
+    <div class="card flush">
+        <div class="card-head" style="padding:18px 20px 0"><h2>Active vouchers</h2><span class="muted">@Model.Active.Count unused and not expired</span></div>
+        <div class="table-wrap">
+            <table class="t">
+                <thead><tr><th>Code</th><th>Customer</th><th class="num">Discount</th><th>Expires</th></tr></thead>
+                <tbody>
+                @if (!Model.Active.Any()) { <tr><td colspan="4"><partial name="_Empty" model="@(("ticket", "No active vouchers", "Issued vouchers that are still usable show here."))" /></td></tr> }
+                @foreach (var v in Model.Active)
+                {
+                    Model.ById.TryGetValue(v.I("customer_id"), out var c);
+                    var days = (v.T("expiry_date")!.Value - DateTime.Today).Days;
+                    <tr>
+                        <td><span class="pill yellow plain">@v.S("promo_code")</span></td>
+                        <td>@(c?.S("customer_name") ?? $"Customer #{v.I("customer_id")}")</td>
+                        <td class="num strong">@(v.B("is_percentage") ? $"{v.D("amount"):0.##}%" : Fmt.Money(v.D("amount")))</td>
+                        <td>@Fmt.Date(v.T("expiry_date")) <span class="small @(days <= 7 ? "" : "muted")" style="@(days <= 7 ? "color:var(--warn)" : "")">(@(days == 0 ? "today" : $"in {days} days"))</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -32,7 +32,12 @@ public class DbErrorFilter(ITempDataDictionaryFactory tempFactory, ILogger<DbErr
         if (HttpMethods.IsPost(req.Method))
         {
             temp["toast_err"] = message;
-            executed.Result = new RedirectResult(req.Path + req.QueryString);
+            var referer = req.Headers.Referer.ToString();
+            var back = Uri.TryCreate(referer, UriKind.Absolute, out var u) && u.Host == req.Host.Host
+                       && !u.Query.Contains("handler=", StringComparison.OrdinalIgnoreCase)
+                ? u.PathAndQuery
+                : req.Path.ToString();
+            executed.Result = new LocalRedirectResult(back);
         }
         else
         {

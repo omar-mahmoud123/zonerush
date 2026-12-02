@@ -1,0 +1,54 @@
+@page
+@model ZoneRush.Pages.Admin.BlacklistModel
+@{ ViewData["Title"] = "Blacklist"; }
+<partial name="_PageHead" model="@(("Accounts & governance", "Customer blacklist", "Block a customer who abuses the platform. Only the admin who set a blacklist can lift it."))" />
+
+<div class="grid g-side-r">
+    <form method="post" class="card form" style="align-self:start"
+          data-confirm="Blacklist this customer?" data-confirm-ok="Yes, blacklist"
+          data-confirm-text="They can't log in, order or use vouchers any more. Their orders that haven't been picked up are cancelled and refunded, and their unused vouchers are deleted.">
+        <h2>Blacklist a customer</h2>
+        <div class="field"><label>Customer <span class="req">*</span></label>
+            <select name="customerId" required>
+                <option value="">Choose a customer…</option>
+                @foreach (var c in Model.Customers)
+                {
+                    <option value="@c.I("customer_id")">@c.S("customer_name") (@c.S("username"))@(c.Has("active_zone") ? " · " + c.S("active_zone") : "")</option>
+                }
+            </select><span class="err">Choose the customer.</span></div>
+        <div class="field"><label>Reason <span class="req">*</span></label>
+            <textarea name="reason" required maxlength="255" placeholder="e.g. Repeated fake orders"></textarea><span class="err">Write the reason.</span></div>
+        <button class="btn danger" type="submit">@Icons.Get("ban") Blacklist customer</button>
+    </form>
+
+    <div class="card flush">
+        <div class="card-head" style="padding:18px 20px 0"><h2>Blacklisted customers</h2><span class="muted">@Model.Blacklisted.Count</span></div>
+        <div class="table-wrap">
+            <table class="t">
+                <thead><tr><th>Customer</th><th>Reason</th><th>Set by</th><th class="num"></th></tr></thead>
+                <tbody>
+                @if (!Model.Blacklisted.Any()) { <tr><td colspan="4"><partial name="_Empty" model="@(("check-circle", "Nobody is blacklisted", "Blacklisted customers show here."))" /></td></tr> }
+                @foreach (var b in Model.Blacklisted)
+                {
+                    var mine = b.I("admin_id") == Model.Uid;
+                    <tr class="@(mine ? "mine" : "")">
+                        <td><b>@b.S("customer_name")</b></td>
+                        <td>@b.S("reason")</td>
+                        <td>@(mine ? "You" : b.S("blacklisted_by"))</td>
+                        <td><div class="actions">
+                            @if (mine)
+                            {
+                                <form method="post" asp-page-handler="Lift" class="inline">
+                                    <input type="hidden" name="customerId" value="@b.I("customer_id")" />
+                                    <button class="btn ok sm" type="submit">@Icons.Get("refresh") Lift</button>
+                                </form>
+                            }
+                            else { <span class="small muted">Only @b.S("blacklisted_by") can lift it</span> }
+                        </div></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
