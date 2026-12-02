@@ -1,0 +1,51 @@
+@model ProductTile
+@{
+    var p = Model.P;
+    var id = p.I("product_id");
+    var name = p.S("product_name");
+    var finalPrice = p.Has("final_price") ? p.D("final_price") : (decimal?)null;
+    var price = p.Has("price") ? p.D("price") : (decimal?)null;
+    var orderable = !p.Has("is_orderable") || p.B("is_orderable");
+}
+<div class="tile">
+    <div class="art v@(id % 4 + 1)">
+        @if (p.Has("category")) { <span class="pill plain corner" style="background:rgba(255,255,255,.9);color:var(--navy)">@p.S("category")</span> }
+        <form method="post" asp-page="/Customer/Actions" asp-page-handler="Favorite" class="fav">
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            <input type="hidden" name="itemId" value="@id" />
+            <input type="hidden" name="itemType" value="Product" />
+            <input type="hidden" name="itemName" value="@name" />
+            <input type="hidden" name="isFavorite" value="@Model.IsFavorite.ToString().ToLower()" />
+            <button class="heart @(Model.IsFavorite ? "on" : "")" type="submit" title="@(Model.IsFavorite ? "Remove from favorites" : "Add to favorites")">@Icons.Get("heart")</button>
+        </form>
+        @name.Substring(0, 1)
+    </div>
+    <div class="body">
+        <h3>@name</h3>
+        @if (p.Has("business_name")) { <div class="meta">@Icons.Get("store") @p.S("business_name")</div> }
+        @if (p.Has("description")) { <p class="small muted">@p.S("description")</p> }
+        <div class="row between mt-s">
+            @if (finalPrice.HasValue)
+            {
+                <span class="price">@Fmt.Money(finalPrice)@if (price.HasValue && price > finalPrice) {<s>@Fmt.Money(price)</s>}</span>
+            }
+            @if (!orderable) { <span class="pill muted">Not available now</span> }
+        </div>
+        @if (Model.CanAdd && orderable)
+        {
+            <form method="post" asp-page="/Customer/Actions" asp-page-handler="Add" class="stack-s mt-s">
+                <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+                <input type="hidden" name="productId" value="@id" />
+                <input type="hidden" name="productName" value="@name" />
+                @if (Model.WithNote)
+                {
+                    <input class="input" name="notes" maxlength="255" placeholder="Note (optional), e.g. no onions" />
+                }
+                <div class="row">
+                    <div class="qty"><button type="button" data-step="-1">−</button><input name="quantity" type="number" value="1" min="1" max="10" required /><button type="button" data-step="1">+</button></div>
+                    <button class="btn sm spacer" type="submit">@Icons.Get("cart") Add</button>
+                </div>
+            </form>
+        }
+    </div>
+</div>

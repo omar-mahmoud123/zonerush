@@ -1,0 +1,122 @@
+@page
+@model RegisterModel
+@{
+    ViewData["Title"] = "Create an account";
+    Layout = "_PublicLayout";
+    var isRider = Model.Role == Roles.Rider;
+}
+<div class="auth">
+    <partial name="_AuthSide" model="Model.Role" />
+    <main class="auth-main">
+        <div class="auth-box wide">
+            <a class="back" asp-page="/Index">@Icons.Get("arrow-left") Back to start</a>
+            <h1>Create your account</h1>
+            <p class="muted">Pick the account type. Fields marked <span style="color:var(--bad)">*</span> are required.</p>
+
+            <div class="seg mt">
+                @foreach (var r in RegisterModel.All)
+                {
+                    <a class="@(Model.Role == r ? "on" : "")" asp-page="/Register" asp-route-role="@r">@Roles.Title(r)</a>
+                }
+            </div>
+
+            <form method="post" class="form mt">
+                <input type="hidden" asp-for="Role" />
+                <div class="cols3">
+                    <div class="field">
+                        <label>First name <span class="req">*</span></label>
+                        <input asp-for="Input.FirstName" required maxlength="30" autocomplete="given-name" />
+                        <span class="err">Enter your first name.</span>
+                    </div>
+                    <div class="field">
+                        <label>Middle name</label>
+                        <input asp-for="Input.MiddleName" maxlength="30" />
+                    </div>
+                    <div class="field">
+                        <label>Last name <span class="req">*</span></label>
+                        <input asp-for="Input.LastName" required maxlength="30" autocomplete="family-name" />
+                        <span class="err">Enter your last name.</span>
+                    </div>
+                </div>
+                <div class="cols">
+                    <div class="field">
+                        <label>Username <span class="req">*</span></label>
+                        <input asp-for="Input.Username" required maxlength="30" autocomplete="username" placeholder="e.g. sara.mostafa" />
+                        <span class="err">Choose a username (up to 30 characters).</span>
+                    </div>
+                    <div class="field">
+                        <label>Email <span class="req">*</span></label>
+                        <input asp-for="Input.Email" type="email" required maxlength="100" autocomplete="email" placeholder="name@mail.com" />
+                        <span class="err">Enter a valid email, e.g. name@mail.com.</span>
+                    </div>
+                    <div class="field">
+                        <label>Password <span class="req">*</span></label>
+                        <div class="pw">
+                            <input asp-for="Input.Password" id="pw1" type="password" required minlength="6" maxlength="30" autocomplete="new-password" />
+                            <button type="button" aria-label="Show password">@Icons.Get("eye")</button>
+                        </div>
+                        <span class="help">6 to 30 characters.</span>
+                    </div>
+                    <div class="field">
+                        <label>Repeat password <span class="req">*</span></label>
+                        <div class="pw">
+                            <input asp-for="Input.Password2" type="password" required data-match="#pw1" maxlength="30" autocomplete="new-password" />
+                            <button type="button" aria-label="Show password">@Icons.Get("eye")</button>
+                        </div>
+                        <span class="help">Type the same password again.</span>
+                    </div>
+                    <div class="field">
+                        <label>Mobile phone</label>
+                        <input asp-for="Input.Phone" inputmode="numeric" pattern="\d{11}" maxlength="11" data-digits placeholder="01012345678" />
+                        <span class="err">The phone number must be exactly 11 digits.</span>
+                    </div>
+                    <div class="field">
+                        <label>Date of birth</label>
+                        <input asp-for="Input.Dob" type="date" max="@Fmt.Iso(DateOnly.FromDateTime(DateTime.Today))" />
+                        <span class="err">The date of birth can't be in the future.</span>
+                    </div>
+                </div>
+
+                @if (isRider)
+                {
+                    <div class="card soft">
+                        <h3 class="mb">Your vehicle and zone</h3>
+                        <div class="form">
+                            <div class="cols">
+                                <div class="field">
+                                    <label>Vehicle type <span class="req">*</span></label>
+                                    <select asp-for="Input.VehicleType" required>
+                                        <option value="">Choose…</option>
+                                        @foreach (var v in RegisterModel.Vehicles) { <option value="@v">@v</option> }
+                                    </select>
+                                    <span class="err">Choose your vehicle type.</span>
+                                </div>
+                                <div class="field">
+                                    <label>Zone you ride in <span class="req">*</span></label>
+                                    <select asp-for="Input.ZoneId" required>
+                                        <option value="">Choose a zone…</option>
+                                        @foreach (var z in Model.Zones) { <option value="@z.I("zone_id")">@z.S("zone_name")</option> }
+                                    </select>
+                                    <span class="err">Choose the zone you will deliver in.</span>
+                                </div>
+                                <div class="field">
+                                    <label>Plate number <span class="req">*</span></label>
+                                    <input asp-for="Input.PlateNo" required maxlength="15" placeholder="e.g. ABC-1234" />
+                                    <span class="err">Enter your plate number.</span>
+                                </div>
+                                <div class="field">
+                                    <label>Driving license number <span class="req">*</span></label>
+                                    <input asp-for="Input.LicenseNo" required maxlength="20" />
+                                    <span class="err">Enter your license number.</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <button class="btn lg block" type="submit">Create @Roles.Title(Model.Role).ToLower() account @Icons.Get("arrow-right")</button>
+            </form>
+            <p class="muted mt center">Already registered? <a class="link" asp-page="/Login" asp-route-role="@Model.Role">Log in</a></p>
+        </div>
+    </main>
+</div>

@@ -1,0 +1,89 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Local delivery, at rush speed";
+    Layout = "_PublicLayout";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+}
+<div class="pub">
+    <header class="pub-nav">
+        <a class="logo" asp-page="/Index">@Icons.Logo()</a>
+        <nav>
+            @if (signedIn)
+            {
+                <a class="btn dark" asp-page="@($"/{Roles.Title(Model.UserRole)}/Index")">Go to my home @Icons.Get("arrow-right")</a>
+            }
+            else
+            {
+                <a class="btn ghost" asp-page="/Login" asp-route-role="customer">Log in</a>
+                <a class="btn" asp-page="/Register" asp-route-role="customer">Create account</a>
+            }
+        </nav>
+    </header>
+
+    <section class="hero">
+        <div>
+            <span class="pill yellow plain">@Icons.Get("zap") Cairo's neighbourhood delivery platform</span>
+            <h1 class="mt">Your zone's best spots, <em>delivered fast.</em></h1>
+            <p class="lead">ZoneRush connects you with the restaurants and pharmacies in your zone. One cart, several businesses, one checkout, and riders who know your streets.</p>
+            <div class="row">
+                <a class="btn lg" asp-page="/Register" asp-route-role="customer">Start ordering @Icons.Get("arrow-right")</a>
+                <a class="btn lg ghost" asp-page="/Login" asp-route-role="customer">I already have an account</a>
+            </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+            <div class="ring"></div>
+            <div class="disc"></div>
+            <svg class="bigpin" viewBox="0 0 56 40">
+                <g stroke="#0A1D3E" stroke-width="3.2" stroke-linecap="round"><line x1="9" y1="13" x2="26" y2="13"/><line x1="3" y1="20.5" x2="17" y2="20.5"/><line x1="9" y1="28" x2="22" y2="28"/></g>
+                <path fill="#0A1D3E" fill-rule="evenodd" d="M38 3c-7.7 0-14 6-14 13.4 0 8.7 11.4 19.4 13 20.9a1.5 1.5 0 0 0 2 0C40.6 35.8 52 25.1 52 16.4 52 9 45.7 3 38 3zm0 8.2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/>
+            </svg>
+            <div class="float f1"><span class="avatar">@Icons.Get("utensils")</span><div>Koshary El Tahrir<small>Open now · Maadi</small></div></div>
+            <div class="float f2"><span class="avatar">@Icons.Get("bike")</span><div>Picked up!<small>Arriving in ~18 min</small></div></div>
+            <div class="float f3"><span class="avatar">@Icons.Get("pill")</span><div>Pharmacy order<small>Delivered · ★★★★★</small></div></div>
+        </div>
+    </section>
+
+    <section class="roles">
+        <div class="role">
+            <div class="ri">@Icons.Get("cart")</div>
+            <h2>Customers</h2>
+            <p>Browse businesses in your zone, fill one cart from several places and track every part of your order.</p>
+            <div class="row">
+                <a class="btn" asp-page="/Login" asp-route-role="customer">Log in</a>
+                <a class="btn ghost" asp-page="/Register" asp-route-role="customer">Register</a>
+            </div>
+        </div>
+        <div class="role">
+            <div class="ri">@Icons.Get("store")</div>
+            <h2>Partners</h2>
+            <p>Put your restaurant or pharmacy on ZoneRush, manage products and promotions, and see what sells.</p>
+            <div class="row">
+                <a class="btn" asp-page="/Login" asp-route-role="partner">Log in</a>
+                <a class="btn ghost" asp-page="/Register" asp-route-role="partner">Register</a>
+            </div>
+        </div>
+        <div class="role">
+            <div class="ri">@Icons.Get("bike")</div>
+            <h2>Riders</h2>
+            <p>Go online in your zone, pick up and deliver, and follow your earnings and ratings.</p>
+            <div class="row">
+                <a class="btn" asp-page="/Login" asp-route-role="rider">Log in</a>
+                <a class="btn ghost" asp-page="/Register" asp-route-role="rider">Register</a>
+            </div>
+        </div>
+        <div class="role dark">
+            <div class="ri">@Icons.Get("shield")</div>
+            <h2>Admins</h2>
+            <p>Approve businesses, run zones and keep the platform healthy. Admin accounts are created by a Super Admin.</p>
+            <div class="row">
+                <a class="btn" asp-page="/Login" asp-route-role="admin">Admin log in</a>
+            </div>
+        </div>
+    </section>
+
+    <footer class="pub-foot">
+        <span>ZoneRush · Team 58 Dataphase · Databases I, Winter 2026</span>
+        <span>Local Business Delivery &amp; Fulfillment</span>
+    </footer>
+</div>

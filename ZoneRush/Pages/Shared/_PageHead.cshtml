@@ -1,0 +1,8 @@
+@model (string Eyebrow, string Title, string? Sub)
+<div class="page-head">
+    <div>
+        <div class="eyebrow">@Model.Eyebrow</div>
+        <h1>@Model.Title</h1>
+        @if (!string.IsNullOrEmpty(Model.Sub)) { <p class="sub">@Model.Sub</p> }
+    </div>
+</div>

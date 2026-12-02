@@ -1,0 +1,20 @@
+# Local SQL Server for ZoneRush development (not part of the submission).
+# Start:  docker compose --env-file dev/.env -f dev/docker-compose.yml up -d
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    container_name: zonerush-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MSSQL_PID: Developer
+      TZ: Africa/Cairo
+    ports:
+      - "1433:1433"
+    volumes:
+      - ./sql:/sql:ro
+      - zonerush-data:/var/opt/mssql
+    restart: unless-stopped
+volumes:
+  zonerush-data:

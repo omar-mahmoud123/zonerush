@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · ZoneRush</title>
+    <link rel="icon" type="image/svg+xml" href="~/img/icon.svg" />
+    <link rel="stylesheet" href="~/css/zonerush.css" asp-append-version="true" />
+</head>
+<body>
+@RenderBody()
+<partial name="_Toasts" />
+<partial name="_ConfirmDialog" />
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

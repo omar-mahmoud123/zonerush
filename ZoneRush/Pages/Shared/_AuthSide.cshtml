@@ -1,0 +1,23 @@
+@model string
+<aside class="auth-side on-dark">
+    <a class="logo" asp-page="/Index">@Icons.Logo()</a>
+    @switch (Model)
+    {
+        case "partner":
+            <h2>Grow your business <em>one zone</em> at a time.</h2>
+            <p>List your restaurant or pharmacy, run promotions and see what your customers love.</p>
+            break;
+        case "rider":
+            <h2>Ride your zone. <em>Earn</em> on your schedule.</h2>
+            <p>Switch online when you're ready, follow each delivery step by step and watch your ratings grow.</p>
+            break;
+        case "admin":
+            <h2>Keep every zone <em>running smoothly.</em></h2>
+            <p>Approvals, zones, vouchers and the platform's health, all in one place.</p>
+            break;
+        default:
+            <h2>Everything your zone offers, <em>at rush speed.</em></h2>
+            <p>One cart for restaurants and pharmacies near you, with live progress for every part of your order.</p>
+            break;
+    }
+</aside>

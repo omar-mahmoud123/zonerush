@@ -1,0 +1,148 @@
+@page
+@model ZoneRush.Pages.Customer.OrdersModel
+@{
+    ViewData["Title"] = "My orders";
+    var now = DateTime.Now;
+}
+<partial name="_PageHead" model="@(("My orders", "Where is my order?", "Follow every part of your orders. Each business's part travels with its own rider."))" />
+
+<div class="row mb">
+    <div class="seg">
+        <a class="@(Model.Show == "all" ? "on" : "")" asp-page="/Customer/Orders">All orders</a>
+        <a class="@(Model.Show == "active" ? "on" : "")" asp-page="/Customer/Orders" asp-route-show="active">On the way</a>
+    </div>
+</div>
+
+@if (!Model.Orders.Any())
+{
+    <div class="card"><partial name="_Empty" model="@(("receipt", "No orders here yet", "When you check out a cart, your order and its progress show up here."))" />
+        <div class="center"><a class="btn" asp-page="/Customer/Browse">Start shopping</a></div></div>
+}
+
+<div class="stack">
+@foreach (var o in Model.Orders)
+{
+    var id = o.I("order_id");
+    var status = o.S("status");
+    var active = status is "Placed" or "In Progress";
+    var parts = Model.Parts[id];
+    Model.ZoneAvg.TryGetValue(o.S("zone_name"), out var zoneAvg);
+    Model.Refunds.TryGetValue(id, out var refund);
+    <details class="order" id="order-@id" open="@active">
+        <summary>
+            <div class="oid">#@id</div>
+            <div>
+                <b>@Fmt.DateTime(o.T("order_date"))</b>
+                <div class="small muted">@o.S("zone_name") · @o.I("number_of_suborders") part(s) · @o.S("payment_method")</div>
+            </div>
+            <div class="right hide-sm">
+                <div class="strong">@Fmt.Money(o.D("total_amount"))</div>
+                @if (o.D("refunded_amount") > 0) { <div class="small" style="color:var(--ok)">Refunded @Fmt.Money(o.D("refunded_amount"))</div> }
+            </div>
+            <div class="row"><span class="pill @Fmt.StatusClass(status)">@status</span><span class="chev">@Icons.Get("chevron-down")</span></div>
+        </summary>
+        <div class="obody">
+            @foreach (var s in parts)
+            {
+                var ss = s.S("status");
+                var eta = Eta.Predict(ss, o.T("order_date")!.Value, s.T("assigned_at"), s.T("picked_up_at"), s.I("expected_delivery_time"), zoneAvg, o.S("zone_name"), now);
+                <div class="part">
+                    <div class="row between">
+                        <div class="row">
+                            <div class="avatar">@s.S("business_name").Substring(0, 1)</div>
+                            <div><b>@s.S("business_name")</b>
+                                <div class="small muted">@Fmt.Money(s.D("total_price")) + @Fmt.Money(s.D("delivery_fee")) delivery
+                                    @if (s.Has("rider_name")) { <text> · Rider: <b>@s.S("rider_name")</b></text> }</div></div>
+                        </div>
+                        @if (eta != null)
+                        {
+                            <div class="eta" title="@eta.Basis">@Icons.Get("clock") <span>Arrives around</span> <b>@Fmt.Clock(eta.Arrival)</b></div>
+                        }
+                        else if (ss == "Delivered")
+                        {
+                            <span class="pill ok">Delivered @Fmt.Clock(s.T("delivered_at"))</span>
+                        }
+                    </div>
+                    <partial name="_Stepper" model="@((ss, o.T("order_date"), s.T("assigned_at"), s.T("picked_up_at"), s.T("delivered_at")))" />
+                    @if (eta != null) { <p class="small muted">@Icons.Get("info") How we estimate: @eta.Basis</p> }
+
+                    @if (ss == "Delivered")
+                    {
+                        <div class="grid g2">
+                            @if (!s.B("has_feedback"))
+                            {
+                                <form method="post" asp-page-handler="Feedback" class="card soft form">
+                                    <input type="hidden" name="orderId" value="@id" /><input type="hidden" name="subOrderId" value="@s.I("suborder_id")" />
+                                    <h3>Review @s.S("business_name")</h3>
+                                    <div class="rate-input">
+                                        @for (var st = 5; st >= 1; st--)
+                                        {
+                                            <input type="radio" id="fb-@s.I("suborder_id")-@st" name="rating" value="@st" required /><label for="fb-@s.I("suborder_id")-@st" title="@st star(s)">★</label>
+                                        }
+                                    </div>
+                                    <div class="field"><input name="headline" required maxlength="100" placeholder="Headline, e.g. Hot and on time" /><span class="err">Write a short headline.</span></div>
+                                    <div class="field"><textarea name="description" maxlength="500" placeholder="Tell others more (optional)"></textarea></div>
+                                    <button class="btn sm" type="submit">Post review</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <div class="card soft"><b>@Icons.Get("check") You reviewed @s.S("business_name")</b></div>
+                            }
+                            @if (s.Has("delivery_id") && !s.Has("rider_rating"))
+                            {
+                                <form method="post" asp-page-handler="Rate" class="card soft form">
+                                    <input type="hidden" name="orderId" value="@id" /><input type="hidden" name="subOrderId" value="@s.I("suborder_id")" />
+                                    <h3>Rate your rider, @s.S("rider_name")</h3>
+                                    <div class="rate-input">
+                                        @for (var st = 5; st >= 1; st--)
+                                        {
+                                            <input type="radio" id="rr-@s.I("suborder_id")-@st" name="riderRating" value="@st" required /><label for="rr-@s.I("suborder_id")-@st" title="@st star(s)">★</label>
+                                        }
+                                    </div>
+                                    <button class="btn sm dark" type="submit">Rate rider</button>
+                                </form>
+                            }
+                            else if (s.Has("rider_rating"))
+                            {
+                                <div class="card soft"><b>Rider rating:</b> @Icons.Stars(s.D("rider_rating"))</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="row between">
+                <div class="small muted">
+                    @if (o.D("discount_amount") > 0) { <span>Voucher saved you @Fmt.Money(o.D("discount_amount")). </span> }
+                    Total @Fmt.Money(o.D("total_amount")) by @o.S("payment_method").
+                </div>
+                <div class="row">
+                    @if (active)
+                    {
+                        var refundText = refund == null ? "" : refund.B("refund_to_wallet")
+                            ? $"{Fmt.Money(refund.D("refundable_amount"))} will be refunded to your wallet."
+                            : $"It was paid in cash, so nothing is charged ({Fmt.Money(refund.D("refundable_amount"))} will not be collected).";
+                        <form method="post" asp-page-handler="Cancel" class="inline"
+                              data-confirm="Cancel order #@id?" data-confirm-ok="Yes, cancel order"
+                              data-confirm-text="All parts that haven't been picked up yet are cancelled and their riders released. @refundText This can't be undone.">
+                            <input type="hidden" name="orderId" value="@id" />
+                            <button class="btn danger-ghost sm" type="submit">@Icons.Get("x") Cancel order@(refund != null && refund.B("refund_to_wallet") ? $" · refund {Fmt.Money(refund.D("refundable_amount"))}" : "")</button>
+                        </form>
+                    }
+                    <form method="post" asp-page-handler="Reorder" class="row">
+                        <input type="hidden" name="orderId" value="@id" />
+                        <select class="input" name="addressId" required style="width:auto;padding:6px 10px">
+                            @foreach (var a in Model.Addresses)
+                            {
+                                <option value="@a.I("address_id")" selected="@a.B("is_active")">@a.S("description") (@a.S("zone_name"))</option>
+                            }
+                        </select>
+                        <button class="btn ghost sm" type="submit">@Icons.Get("repeat") Reorder</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </details>
+}
+</div>

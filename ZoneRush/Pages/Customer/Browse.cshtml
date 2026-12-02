@@ -1,0 +1,100 @@
+@page
+@model ZoneRush.Pages.Customer.BrowseModel
+@{
+    ViewData["Title"] = "Browse";
+    var p = Model.Profile;
+    var hasAddress = p?.Has("active_address_id") == true;
+    var here = Request.Path + Request.QueryString;
+}
+<partial name="_PageHead" model="@(("Browse", "Find something good nearby", hasAddress ? $"Showing businesses for your active address: {p!.S("active_address")} ({p.S("active_zone")})." : "Add an address so we can show businesses in your zone."))" />
+
+<div class="card">
+    <form method="get" class="filters">
+        <div class="field spacer" style="min-width:240px">
+            <label for="q">Search by business name</label>
+            <input id="q" name="q" value="@Model.Q" maxlength="100" placeholder="e.g. Pizza, Pharmacy, Grill…" />
+        </div>
+        <button class="btn" type="submit">@Icons.Get("search") Search</button>
+        @if (Model.Mode != "zone") { <a class="btn ghost" asp-page="/Customer/Browse">Clear</a> }
+    </form>
+    <div class="mt">
+        <div class="label mb" style="margin-bottom:8px">Or browse by product category</div>
+        <div class="row">
+            @foreach (var c in Model.Categories)
+            {
+                var on = string.Equals(Model.Category, c.S("category"), StringComparison.OrdinalIgnoreCase) && Model.Mode == "category";
+                <a class="btn sm @(on ? "dark" : "ghost")" asp-page="/Customer/Browse" asp-route-category="@c.S("category")">@c.S("category")</a>
+            }
+        </div>
+    </div>
+</div>
+
+@if (!hasAddress)
+{
+    <div class="alert warn mt">@Icons.Get("alert", "i")<div><b>You don't have an active address</b>Search and category browsing use your active address's zone. <a class="link" asp-page="/Customer/Addresses">Add an address</a></div></div>
+}
+
+<div class="card-head mt">
+    <h2>
+        @switch (Model.Mode)
+        {
+            case "search": <text>Results for “@Model.Q”</text> break;
+            case "category": <text>Businesses selling @Model.Category</text> break;
+            default: <text>Businesses in @(p?.S("active_zone") ?? "your zone")</text> break;
+        }
+    </h2>
+    <span class="muted">@Model.Results.Count found</span>
+</div>
+@if (Model.Mode == "category")
+{
+    <p class="muted small mb">Businesses in your zone come first, then the rest sorted by how fast their zone delivers. Only businesses in your zone can deliver to your active address.</p>
+}
+
+@if (!Model.Results.Any())
+{
+    <div class="card">
+        <partial name="_Empty" model="@(("search", "Nothing found", Model.Mode == "search" ? "No active business in your zone matches that name. Try a shorter word or browse by category." : "No businesses to show here yet. Try another category."))" />
+    </div>
+}
+else
+{
+    <div class="tiles">
+        @foreach (var r in Model.Results)
+        {
+            var id = r.I("business_id");
+            Model.Profiles.TryGetValue(id, out var b);
+            Model.Ratings.TryGetValue(id, out var rt);
+            var sameZone = !r.Has("same_zone") || r.B("same_zone");
+            var fav = Model.FavBusinesses.Contains(id);
+            <div class="tile">
+                <div class="art v@(id % 4 + 1)">
+                    <span class="pill plain corner" style="background:rgba(255,255,255,.9);color:var(--navy)">@(b?.S("business_type") ?? "")</span>
+                    <form method="post" asp-page="/Customer/Actions" asp-page-handler="Favorite" class="fav">
+                        <input type="hidden" name="ReturnUrl" value="@here" />
+                        <input type="hidden" name="itemId" value="@id" />
+                        <input type="hidden" name="itemType" value="Business" />
+                        <input type="hidden" name="itemName" value="@r.S("business_name")" />
+                        <input type="hidden" name="isFavorite" value="@fav.ToString().ToLower()" />
+                        <button class="heart @(fav ? "on" : "")" type="submit" title="@(fav ? "Remove from favorites" : "Add to favorites")">@Icons.Get("heart")</button>
+                    </form>
+                    @Icons.Get(b?.S("business_type") == "Pharmacy" ? "pill" : "utensils")
+                </div>
+                <div class="body">
+                    <h3>@r.S("business_name")</h3>
+                    <div class="meta">
+                        @Icons.Stars(rt?.DN("avg_rating"))
+                        @if (rt?.I("ratings_count") > 0) { <span>@Fmt.Rating(rt.DN("avg_rating")) (@rt.I("ratings_count"))</span> }
+                    </div>
+                    <div class="meta">@Icons.Get("pin") @(r.Has("zone_name") ? r.S("zone_name") : b?.S("zone_name")) · @Icons.Get("clock") @Fmt.HoursRange(b?.Time("opening_hour"), b?.Time("closing_hour"))</div>
+                    @if (r.Has("zone_avg_delivery_time")) { <div class="meta">@Icons.Get("bike") Zone delivers in ~@Fmt.Minutes(r.DN("zone_avg_delivery_time"))</div> }
+                    <div class="spacer"></div>
+                    @if (!sameZone)
+                    {
+                        <span class="pill muted mt-s">Other zone: can't deliver to your address</span>
+                    }
+                    <a class="btn @(sameZone ? "" : "ghost") sm mt-s" asp-page="/Customer/Business" asp-route-id="@id">Open business @Icons.Get("arrow-right")</a>
+                </div>
+            </div>
+        }
+    </div>
+}

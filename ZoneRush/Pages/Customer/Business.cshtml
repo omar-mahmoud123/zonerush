@@ -1,0 +1,67 @@
+@page
+@model ZoneRush.Pages.Customer.BusinessModel
+@{
+    var b = Model.B!;
+    ViewData["Title"] = b.S("business_name");
+    var here = Request.Path + Request.QueryString;
+    var open = b.B("is_open_now");
+    var active = b.S("status") == "Active";
+    var myZone = Model.Profile?.S("active_zone");
+    var sameZone = myZone == b.S("zone_name");
+}
+<a class="back mb" asp-page="/Customer/Browse">@Icons.Get("arrow-left") Back to browse</a>
+
+<div class="hello mt-s">
+    <div class="avatar lg" style="position:relative;z-index:1">@Icons.Get(Model.Type == "Pharmacy" ? "pill" : "utensils")</div>
+    <div style="position:relative;z-index:1;flex:1;min-width:240px">
+        <div class="row">
+            <span class="pill @(open ? "ok" : "bad")">@(open ? "Open now" : "Closed now")</span>
+            <span class="pill plain" style="background:var(--navy-3);color:#fff">@Model.Type</span>
+            @if (!active) { <span class="pill bad">@b.S("status")</span> }
+        </div>
+        <h1 class="mt-s">@b.S("business_name")</h1>
+        <p>@b.S("description")</p>
+    </div>
+    <div class="facts">
+        <div class="fact"><small>Rating</small><b class="y">@Fmt.Rating(b.DN("avg_rating")) ★</b><small>@b.I("number_of_ratings") review(s)</small></div>
+        <div class="fact"><small>Hours</small><b>@Fmt.HoursRange(b.Time("opening_hour"), b.Time("closing_hour"))</b></div>
+        <div class="fact"><small>Delivers in about</small><b>@b.I("expected_delivery_time") min</b><small>@b.S("zone_name") zone</small></div>
+    </div>
+</div>
+
+<div class="row mt">
+    <form method="post" asp-page="/Customer/Actions" asp-page-handler="Favorite" class="inline">
+        <input type="hidden" name="ReturnUrl" value="@here" />
+        <input type="hidden" name="itemId" value="@Model.Id" />
+        <input type="hidden" name="itemType" value="Business" />
+        <input type="hidden" name="itemName" value="@b.S("business_name")" />
+        <input type="hidden" name="isFavorite" value="@Model.IsFavorite.ToString().ToLower()" />
+        <button class="btn @(Model.IsFavorite ? "dark" : "ghost")" type="submit">@Icons.Get("heart") @(Model.IsFavorite ? "In your favorites" : "Add to favorites")</button>
+    </form>
+    @if (!string.IsNullOrEmpty(b.S("link_website"))) { <span class="tag">@Icons.Get("globe") @b.S("link_website")</span> }
+    @foreach (var ph in Model.Phones) { <span class="tag">@Icons.Get("phone") @ph</span> }
+</div>
+
+@if (!sameZone && active)
+{
+    <div class="alert warn mt">@Icons.Get("alert", "i")<div><b>This business doesn't deliver to your active address</b>It is in @b.S("zone_name") and your active address is in @(myZone ?? "no zone"). Change your active address under <a class="link" asp-page="/Customer/Addresses">Addresses</a> or choose a business in your zone.</div></div>
+}
+else if (!open && active)
+{
+    <div class="alert info mt">@Icons.Get("clock", "i")<div><b>Closed right now</b>You can still fill your cart, but checkout works only while every business in it is open (@Fmt.HoursRange(b.Time("opening_hour"), b.Time("closing_hour"))).</div></div>
+}
+
+<div class="card-head mt"><h2>Products</h2><span class="muted">@Model.Products.Count available</span></div>
+@if (!Model.Products.Any())
+{
+    <div class="card"><partial name="_Empty" model="@(("package", "No products to order", active ? "This business has no available products right now." : "This business is not active, so its products can't be ordered."))" /></div>
+}
+else
+{
+    <div class="tiles">
+        @foreach (var p in Model.Products)
+        {
+            <partial name="_ProductTile" model="@(new ProductTile(p, Model.FavProducts.Contains(p.I("product_id")), here, WithNote: true))" />
+        }
+    </div>
+}

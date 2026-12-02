@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+.vscode/
+.idea/
+*.user
+.DS_Store
+# local secrets
+dev/.env
+ZoneRush/appsettings.Development.json
+# build output
+Team_58.zip
+dist/

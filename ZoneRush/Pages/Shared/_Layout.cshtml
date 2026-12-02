@@ -1,0 +1,49 @@
+@{
+    var role = User.FindFirstValue(ClaimTypes.Role) ?? "";
+    var name = User.Identity?.Name ?? "";
+    var adminRole = User.FindFirstValue(Claims.AdminRole);
+    var zone = User.FindFirstValue(Claims.Zone);
+    var subtitle = role == Roles.Admin ? (adminRole + (string.IsNullOrEmpty(zone) ? "" : " · " + zone)) : Roles.Title(role);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · ZoneRush</title>
+    <link rel="icon" type="image/svg+xml" href="~/img/icon.svg" />
+    <link rel="stylesheet" href="~/css/zonerush.css" asp-append-version="true" />
+</head>
+<body>
+<div class="shell">
+    <aside class="sidebar on-dark">
+        <a class="logo" asp-page="@($"/{Roles.Title(role)}/Index")">@Icons.Logo()</a>
+        <partial name="_Nav" />
+        <div class="me">
+            <div class="avatar">@Fmt.Initials(name)</div>
+            <div class="who"><b title="@name">@name</b><span>@subtitle</span></div>
+            <form method="post" asp-page="/Logout" class="inline">
+                <button class="btn-logout" type="submit" title="Log out" aria-label="Log out">@Icons.Get("logout")</button>
+            </form>
+        </div>
+    </aside>
+    <div class="main-wrap">
+        <div class="topbar on-dark">
+            <span class="logo">@Icons.Logo()</span>
+            <div class="row">
+                <form method="post" asp-page="/Logout" class="inline"><button type="submit" title="Log out">@Icons.Get("logout")</button></form>
+                <button type="button" data-nav-toggle aria-label="Menu">@Icons.Get("menu")</button>
+            </div>
+        </div>
+        <main class="main">
+            @RenderBody()
+        </main>
+    </div>
+</div>
+<partial name="_Toasts" />
+<partial name="_ConfirmDialog" />
+<script src="~/lib/chart.umd.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

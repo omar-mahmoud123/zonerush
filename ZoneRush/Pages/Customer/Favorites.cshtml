@@ -1,0 +1,57 @@
+@page
+@model ZoneRush.Pages.Customer.FavoritesModel
+@{
+    ViewData["Title"] = "Favorites";
+    var here = Request.Path.ToString();
+    var favIds = Model.Products.Select(p => p.I("product_id")).ToHashSet();
+}
+<partial name="_PageHead" model="@(("Shop", "Favorites", "The products and businesses you love, plus new picks for you."))" />
+
+<div class="card-head"><h2>Favorite businesses</h2></div>
+@if (!Model.Businesses.Any())
+{
+    <div class="card"><partial name="_Empty" model="@(("heart", "No favorite businesses", "Tap the heart on a business to keep it here."))" /></div>
+}
+else
+{
+    <div class="row">
+        @foreach (var b in Model.Businesses)
+        {
+            <div class="card row" style="padding:12px 14px">
+                <div class="avatar">@b.S("business_name").Substring(0, 1)</div>
+                <div><a class="strong" style="text-decoration:none" asp-page="/Customer/Business" asp-route-id="@b.I("business_id")">@b.S("business_name")</a>
+                    <div class="small muted">@b.S("zone_name") · <span class="pill @Fmt.StatusClass(b.S("status"))">@b.S("status")</span></div></div>
+                <form method="post" asp-page="/Customer/Actions" asp-page-handler="Favorite" class="inline">
+                    <input type="hidden" name="ReturnUrl" value="@here" /><input type="hidden" name="itemId" value="@b.I("business_id")" />
+                    <input type="hidden" name="itemType" value="Business" /><input type="hidden" name="itemName" value="@b.S("business_name")" />
+                    <input type="hidden" name="isFavorite" value="true" />
+                    <button class="heart on" type="submit" title="Remove from favorites">@Icons.Get("heart")</button>
+                </form>
+            </div>
+        }
+    </div>
+}
+
+<div class="card-head mt"><h2>Favorite products</h2></div>
+@if (!Model.Products.Any())
+{
+    <div class="card"><partial name="_Empty" model="@(("heart", "No favorite products", "Tap the heart on a product to save it here."))" /></div>
+}
+else
+{
+    <div class="tiles">
+        @foreach (var p in Model.Products) { <partial name="_ProductTile" model="@(new ProductTile(p, true, here))" /> }
+    </div>
+}
+
+<div class="card-head mt"><div><h2>Recommended for you</h2><p class="muted">From the categories you order most, in your zone, that you haven't tried yet.</p></div></div>
+@if (!Model.Recommended.Any())
+{
+    <div class="card"><partial name="_Empty" model="@(("sparkles", "Nothing to recommend yet", "Place a few orders and we'll suggest products you may like."))" /></div>
+}
+else
+{
+    <div class="tiles">
+        @foreach (var p in Model.Recommended) { <partial name="_ProductTile" model="@(new ProductTile(p, favIds.Contains(p.I("product_id")), here))" /> }
+    </div>
+}

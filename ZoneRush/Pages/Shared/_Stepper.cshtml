@@ -1,0 +1,20 @@
+@model (string Status, DateTime? Placed, DateTime? Assigned, DateTime? PickedUp, DateTime? Delivered)
+@{
+    var steps = new[] { ("Placed", Model.Placed, "receipt"), ("Assigned", Model.Assigned, "user"), ("Picked Up", Model.PickedUp, "bike"), ("Delivered", Model.Delivered, "home") };
+    var order = new[] { "Placed", "Assigned", "Picked Up", "Delivered" };
+    var at = Array.IndexOf(order, Model.Status);
+    var cancelled = Model.Status == "Cancelled";
+}
+<div class="stepper @(cancelled ? "cancelled" : "")">
+    @for (var i = 0; i < steps.Length; i++)
+    {
+        var (label, time, icon) = steps[i];
+        var cls = cancelled ? "" : i < at || (i == at && i == steps.Length - 1) ? "done" : i == at ? "now" : "";
+        <div class="step @cls">
+            <div class="dot">@Icons.Get(cls == "done" ? "check" : icon)</div>
+            <span>@label</span>
+            <small>@(time.HasValue ? Fmt.Clock(time) : "")</small>
+        </div>
+    }
+</div>
+@if (cancelled) { <span class="pill bad">This part was cancelled</span> }

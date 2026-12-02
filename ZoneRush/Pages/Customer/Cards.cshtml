@@ -1,0 +1,45 @@
+@page
+@model ZoneRush.Pages.Customer.CardsModel
+@{ ViewData["Title"] = "Cards"; }
+<partial name="_PageHead" model="@(("Account", "My cards", "Saved cards let you pay by Card at checkout. We only ever show the last 4 digits."))" />
+
+<div class="grid g-side">
+    <div>
+        @if (!Model.Cards.Any())
+        {
+            <div class="card"><partial name="_Empty" model="@(("card", "No saved cards", "Add a card to pay by Card at checkout."))" /></div>
+        }
+        <div class="grid g2">
+        @foreach (var c in Model.Cards)
+        {
+            var expired = c.T("expiration_date") < DateTime.Today;
+            <div class="card @(expired ? "" : "navy")" style="min-height:170px;display:flex;flex-direction:column;justify-content:space-between;@(expired ? "opacity:.6" : "")">
+                <div class="row between"><span class="wordmark" style="font-size:18px"><span class="z" style="color:@(expired ? "var(--navy)" : "#fff")">Zone</span><span class="r">Rush</span></span>@Icons.Get("card")</div>
+                <div style="font-size:20px;letter-spacing:.18em;font-weight:600">•••• •••• •••• @c.S("last_four_digits")</div>
+                <div class="row between small"><span>@c.S("card_holder_name")</span><span>@(expired ? "Expired " : "Exp ")@c.T("expiration_date")?.ToString("MM/yy")</span></div>
+            </div>
+        }
+        </div>
+    </div>
+
+    <form method="post" class="card form" style="align-self:start">
+        <h2>Add a card</h2>
+        <div class="field">
+            <label>Card number <span class="req">*</span></label>
+            <input name="cardNo" required inputmode="numeric" pattern="\d{16}" minlength="16" maxlength="16" data-digits autocomplete="cc-number" placeholder="16 digits" />
+            <span class="err">The card number must be exactly 16 digits.</span>
+        </div>
+        <div class="field">
+            <label>Name on card <span class="req">*</span></label>
+            <input name="holder" required maxlength="100" autocomplete="cc-name" />
+            <span class="err">Write the name printed on the card.</span>
+        </div>
+        <div class="field">
+            <label>Expiry month <span class="req">*</span></label>
+            <input name="expiry" type="month" required min="@DateTime.Today.ToString("yyyy-MM")" />
+            <span class="err">Choose an expiry month that hasn't passed.</span>
+        </div>
+        <button class="btn" type="submit">@Icons.Get("lock") Save card</button>
+        <p class="small muted">After saving, only the last 4 digits are shown anywhere in ZoneRush.</p>
+    </form>
+</div>

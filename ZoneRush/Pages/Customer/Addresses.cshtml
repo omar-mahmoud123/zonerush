@@ -1,0 +1,75 @@
+@page
+@model ZoneRush.Pages.Customer.AddressesModel
+@{ ViewData["Title"] = "Addresses"; }
+<partial name="_PageHead" model="@(("Account", "My addresses", "Your active address decides which zone's businesses you see and where your cart is delivered."))" />
+
+<div class="grid g-side">
+    <div class="stack">
+        @if (!Model.Addresses.Any())
+        {
+            <div class="card"><partial name="_Empty" model="@(("pin", "No addresses yet", "Add your first address to start ordering."))" /></div>
+        }
+        @foreach (var a in Model.Addresses)
+        {
+            var id = a.I("address_id");
+            <div class="card row between" style="@(a.B("is_active") ? "border:2px solid var(--yellow)" : "")">
+                <div class="row">
+                    <div class="avatar" style="@(a.B("is_active") ? "" : "background:var(--cream-2)")">@Icons.Get("pin")</div>
+                    <div><b>@a.S("description")</b><div class="small muted">@a.S("zone_name") zone</div></div>
+                    @if (a.B("is_active")) { <span class="pill yellow">Active</span> }
+                </div>
+                <div class="row">
+                    @if (!a.B("is_active"))
+                    {
+                        <form method="post" asp-page-handler="Activate" class="inline">
+                            <input type="hidden" name="addressId" value="@id" />
+                            <button class="btn sm" type="submit">Make active</button>
+                        </form>
+                    }
+                    <button class="btn ghost sm" type="button" data-open="#edit-address" data-fill-address-id="@id" data-fill-description="@a.S("description")" data-fill-zone-id="@a.I("zone_id")">@Icons.Get("edit") Edit</button>
+                    <form method="post" asp-page-handler="Delete" class="inline"
+                          data-confirm="Delete this address?" data-confirm-ok="Delete address"
+                          data-confirm-text="“@a.S("description")” will be removed from your account for good.@(a.B("is_active") ? " Your oldest remaining address becomes your active address." : "")">
+                        <input type="hidden" name="addressId" value="@id" />
+                        <button class="btn danger-ghost sm" type="submit" title="Delete">@Icons.Get("trash")</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+
+    <form method="post" asp-page-handler="Add" class="card form" style="align-self:start">
+        <h2>Add an address</h2>
+        <p class="muted small">The new address becomes your active address.</p>
+        <div class="field">
+            <label>Address <span class="req">*</span></label>
+            <input name="description" required maxlength="150" placeholder="e.g. 12 Road 9, Apt 4" />
+            <span class="err">Write the address (up to 150 characters).</span>
+        </div>
+        <div class="field">
+            <label>Zone <span class="req">*</span></label>
+            <select name="zoneId" required>
+                <option value="">Choose a zone…</option>
+                @foreach (var z in Model.Zones) { <option value="@z.I("zone_id")">@z.S("zone_name") · delivery @Fmt.Money(z.D("delivery_fee"))</option> }
+            </select>
+            <span class="err">Choose the zone of this address.</span>
+        </div>
+        <button class="btn" type="submit">@Icons.Get("plus") Save address</button>
+    </form>
+</div>
+
+<dialog class="modal" id="edit-address">
+    <form method="post" asp-page-handler="Edit">
+        <div class="modal-body form">
+            <div class="mi yellow">@Icons.Get("edit")</div>
+            <h2>Edit address</h2>
+            <input type="hidden" name="addressId" data-field="addressId" />
+            <div class="field"><label>Address <span class="req">*</span></label><input name="description" data-field="description" required maxlength="150" /><span class="err">Write the address.</span></div>
+            <div class="field"><label>Zone <span class="req">*</span></label>
+                <select name="zoneId" data-field="zoneId" required>
+                    @foreach (var z in Model.Zones) { <option value="@z.I("zone_id")">@z.S("zone_name")</option> }
+                </select></div>
+        </div>
+        <div class="modal-foot"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn" type="submit">Save changes</button></div>
+    </form>
+</dialog>

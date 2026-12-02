@@ -1,0 +1,74 @@
+@page
+@model ZoneRush.Pages.Customer.IndexModel
+@{
+    ViewData["Title"] = "Home";
+    var p = Model.Profile;
+    var first = (p?.S("customer_name") ?? "").Split(' ')[0];
+    var hasAddress = p?.Has("active_address_id") == true;
+}
+<div class="hello">
+    <div style="position:relative;z-index:1;flex:1;min-width:260px">
+        <p>Welcome back,</p>
+        <h1>Hi @first, hungry for <em>something?</em></h1>
+        <form method="get" asp-page="/Customer/Browse" class="row mt" style="max-width:520px">
+            <input class="input spacer" name="q" placeholder="Search businesses in your zone…" required maxlength="100" style="border-color:transparent" />
+            <button class="btn" type="submit">@Icons.Get("search") Search</button>
+        </form>
+    </div>
+    <div class="facts">
+        <div class="fact"><small>@Icons.Get("pin") Active address</small>
+            @if (hasAddress) { <b>@p!.S("active_address")</b><small>@p.S("active_zone") zone</small> }
+            else { <b class="y">None yet</b><small><a asp-page="/Customer/Addresses" style="color:var(--yellow)">Add an address</a></small> }
+        </div>
+        <div class="fact"><small>@Icons.Get("wallet") Wallet balance</small><b class="y">@Fmt.Money(p?.D("wallet_balance") ?? 0)</b></div>
+        <div class="fact"><small>@Icons.Get("cart") Cart</small><b>@Model.CartItems item(s)</b><small>@Fmt.Money(Model.CartTotal)</small></div>
+    </div>
+</div>
+
+@if (!hasAddress)
+{
+    <div class="alert warn mt">@Icons.Get("alert", "i")<div><b>Add your first address to start ordering</b>ZoneRush shows the businesses of your active address's zone and delivers there. <a class="link" asp-page="/Customer/Addresses">Add an address</a></div></div>
+}
+
+@if (Model.OnTheWay.Any())
+{
+    <div class="card mt">
+        <div class="card-head"><h2>On the way</h2><a class="link" asp-page="/Customer/Orders">Track my orders</a></div>
+        <div class="grid g3">
+            @foreach (var o in Model.OnTheWay.Take(3))
+            {
+                <a class="card soft" asp-page="/Customer/Orders" asp-fragment="order-@o.I("order_id")" style="text-decoration:none">
+                    <div class="row between"><b>Order #@o.I("order_id")</b><span class="pill @Fmt.StatusClass(o.S("status"))">@o.S("status")</span></div>
+                    <p class="small muted mt-s">@Fmt.DateTime(o.T("order_date")) · @o.I("number_of_suborders") part(s) · @Fmt.Money(o.D("total_amount"))</p>
+                </a>
+            }
+        </div>
+    </div>
+}
+
+<div class="card mt">
+    <div class="card-head"><div><h2>Browse by category</h2><p>What businesses in ZoneRush sell right now.</p></div><a class="link" asp-page="/Customer/Browse">See all businesses</a></div>
+    <div class="row">
+        @foreach (var c in Model.Categories)
+        {
+            <a class="btn ghost sm" asp-page="/Customer/Browse" asp-route-category="@c.S("category")">@c.S("category") <span class="tag">@c.I("business_count")</span></a>
+        }
+    </div>
+</div>
+
+<div class="mt">
+    <div class="card-head"><div><h2>Recommended for you</h2><p class="muted">Products from your favourite categories in your zone that you haven't tried yet.</p></div></div>
+    @if (Model.Recommended.Any())
+    {
+        <div class="tiles">
+            @foreach (var r in Model.Recommended)
+            {
+                <partial name="_ProductTile" model="@(new ProductTile(r, Model.FavProducts.Contains(r.I("product_id")), Request.Path))" />
+            }
+        </div>
+    }
+    else
+    {
+        <div class="card"><partial name="_Empty" model="@(("sparkles", "No recommendations yet", "Order a few times and we'll suggest new products from the categories you like, in your zone."))" /></div>
+    }
+</div>

@@ -1,0 +1,53 @@
+@{
+    var role = User.FindFirstValue(ClaimTypes.Role) ?? "";
+    var isSuper = User.FindFirstValue(Claims.AdminRole) == "Super Admin";
+    var current = ViewContext.RouteData.Values["page"]?.ToString() ?? "";
+
+    // (group, page, label, icon) ; Super Admin-only items are hidden for a Zone Admin (spec 3.2a)
+    var items = new List<(string Group, string Page, string Label, string Icon)>();
+    switch (role)
+    {
+        case Roles.Admin:
+            items.Add(("Overview", "/Admin/Index", "Dashboard", "pulse"));
+            items.Add(("Accounts & governance", "/Admin/Approvals", "Approvals", "check-circle"));
+            items.Add(("Accounts & governance", "/Admin/Businesses", "Businesses", "store"));
+            items.Add(("Accounts & governance", "/Admin/Vouchers", "Vouchers", "ticket"));
+            items.Add(("Accounts & governance", "/Admin/Blacklist", "Blacklist", "ban"));
+            if (isSuper) items.Add(("Accounts & governance", "/Admin/Admins", "Admins", "shield"));
+            items.Add(("Zones & insights", "/Admin/Zones", "Zones", "map"));
+            items.Add(("Zones & insights", "/Admin/ZoneComparison", "Zone comparison", "chart"));
+            items.Add(("Zones & insights", "/Admin/Revenue", "Revenue of a day", "coins"));
+            items.Add(("Zones & insights", "/Admin/Riders", "Riders", "trophy"));
+            items.Add(("Zones & insights", "/Admin/Market", "Market", "sparkles"));
+            break;
+        case Roles.Partner:
+            items.Add(("My business", "/Partner/Index", "Overview", "home"));
+            items.Add(("My business", "/Partner/Business", "Business profile", "store"));
+            items.Add(("My business", "/Partner/Products", "Products", "package"));
+            items.Add(("My business", "/Partner/Performance", "Performance", "chart"));
+            break;
+        case Roles.Rider:
+            items.Add(("Work", "/Rider/Index", "My deliveries", "truck"));
+            items.Add(("Work", "/Rider/Performance", "My performance", "trophy"));
+            break;
+        case Roles.Customer:
+            items.Add(("Shop", "/Customer/Index", "Home", "home"));
+            items.Add(("Shop", "/Customer/Browse", "Browse", "search"));
+            items.Add(("Shop", "/Customer/Cart", "Cart & checkout", "cart"));
+            items.Add(("Shop", "/Customer/Orders", "My orders", "receipt"));
+            items.Add(("Shop", "/Customer/Favorites", "Favorites", "heart"));
+            items.Add(("Account", "/Customer/Addresses", "Addresses", "pin"));
+            items.Add(("Account", "/Customer/Cards", "Cards", "card"));
+            break;
+    }
+}
+@foreach (var g in items.GroupBy(i => i.Group))
+{
+    <nav class="nav-group">
+        <div class="nav-label">@g.Key</div>
+        @foreach (var i in g)
+        {
+            <a class="nav-item @(current == i.Page ? "active" : "")" asp-page="@i.Page">@Icons.Get(i.Icon) @i.Label</a>
+        }
+    </nav>
+}

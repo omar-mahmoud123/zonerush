@@ -1,0 +1,174 @@
+@page
+@model ZoneRush.Pages.Customer.CartModel
+@{
+    ViewData["Title"] = "Cart & checkout";
+    var p = Model.Profile;
+    var wallet = p?.D("wallet_balance") ?? 0;
+}
+<partial name="_PageHead" model="@(("Cart & checkout", "Your cart", p?.Has("active_address_id") == true ? $"Delivering to {p.S("active_address")} · {p.S("active_zone")}" : "Add an address to start a cart."))" />
+
+@if (Model.CartId == null)
+{
+    <div class="card">
+        <div class="empty">
+            <div class="bubble">@Icons.Get("cart")</div>
+            <b>You don't have an open cart</b>
+            @if (p?.Has("active_address_id") == true)
+            {
+                <p>Start a cart for your active address (@p.S("active_address")), then add products from businesses in @p.S("active_zone").</p>
+                <div class="row" style="justify-content:center">
+                    <form method="post" asp-page-handler="Create" class="inline"><button class="btn" type="submit">@Icons.Get("plus") Start a cart</button></form>
+                    <a class="btn ghost" asp-page="/Customer/Browse">Browse businesses</a>
+                </div>
+            }
+            else
+            {
+                <p>Carts belong to an address. Add your first address, then start shopping.</p>
+                <a class="btn" asp-page="/Customer/Addresses">Add an address</a>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="grid g-side">
+        <div class="stack">
+            @if (!Model.Items.Any())
+            {
+                <div class="card"><partial name="_Empty" model="@(("package", "Your cart is empty", "Open a business and add products. You can mix several businesses of your zone in one cart."))" />
+                    <div class="center"><a class="btn" asp-page="/Customer/Browse">Browse businesses</a></div></div>
+            }
+            @foreach (var g in Model.Items.GroupBy(i => (Id: i.I("business_id"), Name: i.S("business_name"))))
+            {
+                var bd = Model.Breakdown.FirstOrDefault(b => b.I("business_id") == g.Key.Id);
+                <div class="card flush">
+                    <div class="row between" style="padding:16px 20px;border-bottom:1px solid var(--line)">
+                        <div class="row">
+                            <div class="avatar">@g.Key.Name.Substring(0, 1)</div>
+                            <div><a class="strong" style="text-decoration:none" asp-page="/Customer/Business" asp-route-id="@g.Key.Id">@g.Key.Name</a>
+                                <div class="small muted">@Fmt.HoursRange(bd?.Time("opening_hour"), bd?.Time("closing_hour"))</div></div>
+                        </div>
+                        <div class="row">
+                            @if (bd != null && !bd.B("is_open_now")) { <span class="pill bad">Closed now</span> } else { <span class="pill ok">Open</span> }
+                            @if (bd != null && bd.S("business_status") != "Active") { <span class="pill bad">@bd.S("business_status")</span> }
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="t">
+                            <thead><tr><th>Product</th><th class="num">Unit price</th><th class="num">Qty</th><th class="num">Line total</th><th></th></tr></thead>
+                            <tbody>
+                            @foreach (var i in g)
+                            {
+                                <tr>
+                                    <td><b>@i.S("product_name")</b>
+                                        @if (!string.IsNullOrEmpty(i.S("notes"))) { <div class="small muted">“@i.S("notes")”</div> }
+                                        @if (!i.B("is_available")) { <span class="pill bad">No longer available</span> }
+                                    </td>
+                                    <td class="num">@Fmt.Money(i.D("unit_price"))</td>
+                                    <td class="num">× @i.I("quantity")</td>
+                                    <td class="num strong">@Fmt.Money(i.D("line_total"))</td>
+                                    <td class="right">
+                                        <form method="post" asp-page-handler="Remove" class="inline">
+                                            <input type="hidden" name="productId" value="@i.I("product_id")" />
+                                            <input type="hidden" name="productName" value="@i.S("product_name")" />
+                                            <button class="btn danger-ghost sm" type="submit" title="Remove">@Icons.Get("trash")</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+            @if (Model.Items.Any())
+            {
+                <a class="btn ghost" asp-page="/Customer/Browse">@Icons.Get("plus") Add more products</a>
+            }
+        </div>
+
+        <div class="stack">
+            <div class="card">
+                <h2 class="mb">Checkout</h2>
+                <form method="get" class="form" data-autosubmit id="preview">
+                    <div class="field">
+                        <label>Payment method</label>
+                        <div class="seg">
+                            @foreach (var m in CartModel.Methods)
+                            {
+                                <label><input type="radio" name="Method" value="@m" checked="@(Model.Method == m)" /><span>@Icons.Get(m == "Cash" ? "coins" : m == "Card" ? "card" : "wallet") @m</span></label>
+                            }
+                        </div>
+                        @if (Model.Method == "Wallet") { <span class="help">Wallet balance: <b>@Fmt.Money(wallet)</b></span> }
+                    </div>
+                    @if (Model.Method == "Card")
+                    {
+                        <div class="field">
+                            <label>Card</label>
+                            @if (Model.Cards.Any())
+                            {
+                                <select name="CardId">
+                                    @foreach (var c in Model.Cards)
+                                    {
+                                        var expired = c.T("expiration_date") < DateTime.Today;
+                                        <option value="@c.I("card_id")" selected="@(Model.CardId == c.I("card_id"))">•••• @c.S("last_four_digits") · @c.S("card_holder_name") · exp @c.T("expiration_date")?.ToString("MM/yy")@(expired ? " (expired)" : "")</option>
+                                    }
+                                </select>
+                            }
+                            else
+                            {
+                                <span class="help">You have no saved cards. <a class="link" asp-page="/Customer/Cards">Add a card</a></span>
+                            }
+                        </div>
+                    }
+                    <div class="field">
+                        <label>Voucher</label>
+                        <select name="VoucherId">
+                            <option value="">No voucher</option>
+                            @foreach (var vc in Model.Vouchers)
+                            {
+                                <option value="@vc.I("voucher_id")" selected="@(Model.VoucherId == vc.I("voucher_id"))">@vc.S("promo_code") · @(vc.B("is_percentage") ? $"{vc.D("amount"):0.##}% off" : $"{Fmt.Money(vc.D("amount"))} off") · until @Fmt.Date(vc.T("expiry_date"))</option>
+                            }
+                        </select>
+                        @if (!Model.Vouchers.Any()) { <span class="help">You have no vouchers right now.</span> }
+                    </div>
+                    <noscript><button class="btn ghost" type="submit">Update summary</button></noscript>
+                </form>
+            </div>
+
+            <div class="receipt">
+                <div class="rh"><b>What you will pay, and why</b>@Icons.Get("receipt")</div>
+                <div class="rb">
+                    @foreach (var b in Model.Breakdown)
+                    {
+                        <div class="line"><span><b>@b.S("business_name")</b> · @b.I("item_count") item(s)</span><span>@Fmt.Money(b.D("items_subtotal"))</span></div>
+                        <div class="line sub"><span>Delivery fee (@p?.S("active_zone"))</span><span>@Fmt.Money(b.D("delivery_fee"))</span></div>
+                    }
+                    @if (!Model.Breakdown.Any()) { <p class="muted small">Add products to see your total.</p> }
+                    <div class="sep"></div>
+                    <div class="line"><span>Products subtotal</span><span>@Fmt.Money(Model.Subtotal)</span></div>
+                    <div class="line"><span>Delivery fees (@Model.Breakdown.Count business@(Model.Breakdown.Count == 1 ? "" : "es") × @Fmt.Money(Model.Breakdown.FirstOrDefault()?.D("delivery_fee") ?? 0))</span><span>@Fmt.Money(Model.Fees)</span></div>
+                    @if (Model.Voucher != null)
+                    {
+                        <div class="line disc"><span>Voucher @Model.Voucher.S("promo_code") @(Model.Voucher.B("is_percentage") ? $"({Model.Voucher.D("amount"):0.##}% of products)" : "")</span><span>− @Fmt.Money(Model.Discount)</span></div>
+                    }
+                    <div class="sep"></div>
+                    <div class="total"><span>Total</span><span>@Fmt.Money(Model.Total)</span></div>
+                </div>
+                <div class="rf">
+                    Each business sends its part with its own rider, so the zone's delivery fee is charged once per business. A voucher discounts the products only, never the delivery fees.
+                    @if (Model.Method == "Wallet" && wallet < Model.Total) { <div class="alert warn mt-s">@Icons.Get("alert", "i")<div>Your wallet (@Fmt.Money(wallet)) doesn't cover this total. Choose Cash or Card.</div></div> }
+                </div>
+            </div>
+
+            <form method="post" asp-page-handler="Checkout"
+                  data-confirm="Place this order for @Fmt.Money(Model.Total)?" data-confirm-kind="dark" data-confirm-ok="Place order"
+                  data-confirm-text="We'll send @Model.Breakdown.Count part(s) to their businesses and assign riders. You pay @Fmt.Money(Model.Total) by @Model.Method@(Model.Voucher != null ? " with voucher " + Model.Voucher.S("promo_code") : "").">
+                <input type="hidden" name="Method" value="@Model.Method" />
+                <input type="hidden" name="CardId" value="@Model.CardId" />
+                <input type="hidden" name="VoucherId" value="@Model.VoucherId" />
+                <button class="btn lg block" type="submit">@Icons.Get("check") Place order · @Fmt.Money(Model.Total)</button>
+            </form>
+        </div>
+    </div>
+}

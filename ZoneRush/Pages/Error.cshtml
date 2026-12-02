@@ -1,0 +1,19 @@
+@page
+@model ErrorModel
+@{
+    ViewData["Title"] = "Something went wrong";
+    Layout = "_PublicLayout";
+}
+<div class="pub">
+    <header class="pub-nav"><a class="logo" asp-page="/Index">@Icons.Logo()</a></header>
+    <div class="auth-main">
+        <div class="auth-box card center">
+            <div class="empty">
+                <div class="bubble">@Icons.Get("alert")</div>
+                <b>We hit a bump on the road</b>
+                <p>@Model.Detail</p>
+                <a class="btn" asp-page="/Index">Back to the start page</a>
+            </div>
+        </div>
+    </div>
+</div>
